@@ -48,8 +48,11 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
-            // The CI signing identity is applied to the debug build when the
-            // secrets are present, so successive CI APKs upgrade in place.
+            // No applicationIdSuffix: the CI-built APK and the sandbox-built
+            // APK (scripts/build-apk.sh) must share one application id so they
+            // upgrade each other on a device instead of installing twice.
+            // The CI signing identity is applied when the secrets are present,
+            // so successive CI APKs also upgrade in place.
             if (!System.getenv("EVOREZ_KEYSTORE_PATH").isNullOrBlank()) {
                 signingConfig = signingConfigs.getByName("ci")
             }
