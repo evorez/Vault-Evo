@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="in.evorez.vault.agent2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
       Evorez Vault requests NO permissions at all in this build:

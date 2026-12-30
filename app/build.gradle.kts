@@ -31,10 +31,28 @@ android {
         vectorDrawables { useSupportLibrary = true }
     }
 
+    signingConfigs {
+        create("ci") {
+            // A stable development signing identity supplied by CI secrets.
+            // Nothing is hard-coded and no key material is ever committed.
+            val storePath = System.getenv("EVOREZ_KEYSTORE_PATH")
+            if (!storePath.isNullOrBlank() && file(storePath).exists()) {
+                storeFile = file(storePath)
+                storePassword = System.getenv("EVOREZ_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("EVOREZ_KEY_ALIAS")
+                keyPassword = System.getenv("EVOREZ_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             isMinifyEnabled = false
-            applicationIdSuffix = ".debug"
+            // The CI signing identity is applied to the debug build when the
+            // secrets are present, so successive CI APKs upgrade in place.
+            if (!System.getenv("EVOREZ_KEYSTORE_PATH").isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("ci")
+            }
         }
         release {
             isMinifyEnabled = true

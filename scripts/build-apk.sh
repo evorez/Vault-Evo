@@ -69,11 +69,27 @@ if [ ! -f "$BUILD/dex/classes.dex" ]; then
 fi
 
 echo "[5/7] linking resources with aapt2"
+# AGP 8 takes the package from `namespace`, but aapt2 needs a `package`
+# attribute in the manifest itself.  Inject it into a temporary copy so the
+# committed manifest stays AGP-canonical.
+python3 - "$ROOT/app/src/main/AndroidManifest.xml" "$BUILD/AndroidManifest.xml" <<'PYEOF'
+import sys
+src, dst = sys.argv[1], sys.argv[2]
+text = open(src).read()
+if 'package=' not in text.split('>')[0]:
+    text = text.replace(
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android"\n    package="in.evorez.vault.agent2">',
+        1,
+    )
+open(dst, 'w').write(text)
+PYEOF
+
 "$AAPT2" compile --dir "$ROOT/app/src/main/res" -o "$BUILD/res.zip" >/dev/null
 "$AAPT2" link \
     -o "$BUILD/base.apk" \
     -I "$ANDROID_JAR" \
-    --manifest "$ROOT/app/src/main/AndroidManifest.xml" \
+    --manifest "$BUILD/AndroidManifest.xml" \
     --min-sdk-version 26 \
     --target-sdk-version 35 \
     --version-code 1 \
