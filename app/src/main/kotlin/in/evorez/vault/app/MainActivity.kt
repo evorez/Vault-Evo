@@ -1,0 +1,79 @@
+package `in`.evorez.vault.app
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import `in`.evorez.vault.app.ui.REQUEST_PICK_ATTACHMENT
+import `in`.evorez.vault.app.ui.VaultApp
+import `in`.evorez.vault.app.ui.REQUEST_PICK_BACKUP_ONBOARD
+import `in`.evorez.vault.app.ui.REQUEST_PICK_BACKUP_SETTINGS
+import `in`.evorez.vault.app.ui.REQUEST_PICK_IMPORT
+import `in`.evorez.vault.app.ui.onBackupPickedForOnboarding
+import `in`.evorez.vault.app.ui.pendingAttachment
+import `in`.evorez.vault.app.ui.pendingAttachmentName
+import `in`.evorez.vault.app.ui.pendingImportBytes
+import `in`.evorez.vault.app.ui.pendingImportName
+import `in`.evorez.vault.app.ui.showImportPreview
+import `in`.evorez.vault.app.ui.showItemEditor
+import `in`.evorez.vault.core.model.Attachment
+import `in`.evorez.vault.core.util.Bytes
+import java.security.MessageDigest
+
+/**
+ * MainActivity — the mandatory entry point required by the product brief.
+ *
+ * It is a thin subclass of [VaultApp] that exists so the manifest can name a
+ * conventional MAIN/LAUNCHER activity while the whole UI lives in one
+ * framework-only Activity (no AndroidX, no Compose runtime needed at build
+ * time in this sandbox; see docs/ARCHITECTURE.md).
+ */
+class MainActivity : VaultApp() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        when (requestCode) {
+            REQUEST_PICK_BACKUP_ONBOARD, REQUEST_PICK_BACKUP_SETTINGS -> {
+                onBackupPickedForOnboarding(data)
+            }
+            REQUEST_PICK_IMPORT -> {
+                val uri = data?.data ?: return
+                val bytes = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() ?: return
+                pendingImportBytes = bytes
+                pendingImportName = uri.lastPathSegment ?: "import.csv"
+                render { showImportPreview(it) }
+            }
+            REQUEST_PICK_ATTACHMENT -> {
+                val uri = data?.data ?: return
+                val bytes = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() ?: return
+                if (bytes.size > MAX_ATTACHMENT_BYTES) {
+                    toast("Attachment is larger than the 16 MB limit")
+                    return
+                }
+                val name = uri.lastPathSegment ?: "attachment"
+                val digest = Bytes.toHex(MessageDigest.getInstance("SHA-256").digest(bytes))
+                pendingAttachment = Attachment(
+                    id = `in`.evorez.vault.core.model.newId(),
+                    fileName = name,
+                    mimeType = contentResolver.getType(uri) ?: "application/octet-stream",
+                    sizeBytes = bytes.size.toLong(),
+                    sha256 = digest,
+                    data = bytes
+                )
+                pendingAttachmentName = name
+                val id = currentNewItemId ?: "new:file"
+                render { showItemEditor(it, id) }
+            }
+        }
+    }
+
+    private val currentNewItemId: String? = "new:file"
+
+    companion object {
+        const val MAX_ATTACHMENT_BYTES = 16 * 1024 * 1024
+    }
+}

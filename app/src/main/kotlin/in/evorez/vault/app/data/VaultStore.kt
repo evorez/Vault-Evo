@@ -15,12 +15,14 @@ import java.io.FileOutputStream
  * Guarantees implemented here:
  *  - Vaults are stored as `.evorez` containers only; there is no plaintext
  *    fallback anywhere in this class.
- *  - Writes are atomic: content is written to a temporary sibling, flushed
- *    with fsync, then renamed over the target.  A crash mid-write leaves the
+ *  - Writes are atomic: content goes to a temporary sibling, is flushed with
+ *    fsync, then renamed over the target.  A crash mid-write leaves the
  *    previous file intact.
- *  - If the new content cannot be verified by reopening it, the write is
- *    refused and the old file is kept.
- *  - Writes go to app-private storage with no automatic backup or device
+ *  - The sealed container is re-opened before it is committed; an unopenable
+ *    vault is never written over a working one.
+ *  - An unlocked session saves through [saveWithKeys], which reuses the derived
+ *    session keys and needs no passphrase.
+ *  - Files live in app-private storage with no automatic backup or device
  *    transfer (see AndroidManifest.xml).
  */
 class VaultStore(context: Context) {
@@ -28,16 +30,17 @@ class VaultStore(context: Context) {
     private val root: File = File(context.applicationContext.filesDir, "vaults").apply { mkdirs() }
     private val keyFiles: File = File(context.applicationContext.filesDir, "keyfiles").apply { mkdirs() }
     private val auditFile: File = File(context.applicationContext.filesDir, "audit.evorez")
+    private val backups: File = File(root, "backups").apply { mkdirs() }
 
     // ------------------------------------------------------------------ paths
 
     fun vaultFile(vaultId: String): File = File(root, "$vaultId.evorez")
 
-    fun recoveryFile(vaultId: String): File = File(root, "$vaultId.recovery")
-
     fun keyFile(keyId: String): File = File(keyFiles, "$keyId.key")
 
-    /** Vault ids that have a file on disk. */
+    /** Deterministic key-file id for a vault (stored in app-private storage). */
+    fun keyFileIdFor(vaultId: String): String = "key-" + vaultId.take(8)
+
     fun listVaultIds(): List<String> =
         root.listFiles { f -> f.isFile && f.name.endsWith(".evorez") }
             ?.map { it.name.removeSuffix(".evorez") }
@@ -72,10 +75,7 @@ class VaultStore(context: Context) {
 
     // ------------------------------------------------------------------ writes
 
-    /**
-     * Atomically writes [bytes] to [target].  Returns false (leaving the old
-     * file untouched) when the temporary file cannot be written.
-     */
+    /** Atomic replace of [target] with [bytes]. */
     private fun atomicWrite(target: File, bytes: ByteArray): Boolean {
         val tmp = File(target.parentFile, target.name + ".tmp")
         return try {
@@ -89,14 +89,8 @@ class VaultStore(context: Context) {
                 return false
             }
             val ok = tmp.renameTo(target)
-            if (!ok) {
-                // Rename can fail across some filesystems; fall back to a copy
-                // once more only if the target is still absent.
-                tmp.delete()
-                false
-            } else {
-                true
-            }
+            if (!ok) tmp.delete()
+            ok
         } catch (t: Throwable) {
             runCatching { tmp.delete() }
             false
@@ -104,46 +98,53 @@ class VaultStore(context: Context) {
     }
 
     /**
-     * Seals and saves [vault] atomically.
-     *
-     * @return true on success.  The caller must treat false as a hard failure
-     *         and keep its in-memory state, never as "saved anyway".
+     * Seals and saves [vault] atomically using a passphrase (vault creation and
+     * explicit re-key operations).
      */
     fun save(
         vault: Vault,
         passphrase: CharArray,
         keyFileMaterial: ByteArray? = null,
-        iterations: Int = Crypto.DEFAULT_ITERATIONS,
-        verifyBeforeCommit: Boolean = true
+        iterations: Int = Crypto.DEFAULT_ITERATIONS
     ): Boolean {
         val bytes = VaultCodec.seal(vault, passphrase, keyFileMaterial, iterations)
-        if (verifyBeforeCommit) {
-            // Re-open what we are about to commit.  Refusing to write an
-            // unopenable vault is the whole point of the Backup Doctor.
-            val check = VaultCodec.open(bytes, passphrase, keyFileMaterial)
-            if (check !is VaultCodec.OpenResult.Success) return false
-        }
+        // Re-open what we are about to commit: an unopenable vault must never
+        // replace a working one.
+        if (VaultCodec.open(bytes, passphrase, keyFileMaterial) !is VaultCodec.OpenResult.Success) return false
+        return atomicWrite(vaultFile(vault.id), bytes)
+    }
+
+    /**
+     * Seals and saves using the live session keys — no passphrase involved and
+     * no PBKDF2 work.  The container is re-opened with the same keys before it
+     * is committed.
+     */
+    fun saveWithKeys(vault: Vault, keys: VaultCodec.SessionKeys): Boolean {
+        val bytes = VaultCodec.sealWithKeys(vault, null, keys)
+        // Prove the exact bytes we are about to commit actually open.
+        if (VaultCodec.openPayloadWithKeys(bytes, keys) !is VaultCodec.PayloadResult.Success) return false
         return atomicWrite(vaultFile(vault.id), bytes)
     }
 
     /** Writes an encrypted backup copy into app storage and returns its File. */
     fun writeBackup(fileName: String, bytes: ByteArray): File? {
-        val dir = File(root, "backups").apply { mkdirs() }
         val safe = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifEmpty { "backup.evorez" }
-        val target = File(dir, if (safe.endsWith(".evorez")) safe else "$safe.evorez")
+        val target = File(backups, if (safe.endsWith(".evorez")) safe else "$safe.evorez")
         return if (atomicWrite(target, bytes)) target else null
     }
 
     fun listBackups(): List<File> =
-        File(root, "backups").listFiles { f -> f.isFile && f.name.endsWith(".evorez") }
+        backups.listFiles { f -> f.isFile && f.name.endsWith(".evorez") }
             ?.sortedByDescending { it.lastModified() }
             ?: emptyList()
+
+    fun backupsDir(): File = backups
 
     // ------------------------------------------------------------------- loads
 
     sealed class LoadResult {
         object NotFound : LoadResult()
-        data class Opened(val vault: Vault) : LoadResult()
+        data class Opened(val vault: Vault, val keys: VaultCodec.SessionKeys) : LoadResult()
         data class WrongPassphrase(val detail: String) : LoadResult()
         data class Corrupt(val detail: String) : LoadResult()
         data class NeedsKeyFile(val detail: String) : LoadResult()
@@ -153,9 +154,9 @@ class VaultStore(context: Context) {
         val f = vaultFile(vaultId)
         if (!f.exists()) return LoadResult.NotFound
         val bytes = runCatching { f.readBytes() }.getOrNull() ?: return LoadResult.Corrupt("vault file is unreadable")
-        return when (val r = VaultCodec.open(bytes, passphrase, keyFileMaterial)) {
-            is VaultCodec.OpenResult.Success -> LoadResult.Opened(r.vault)
-            is VaultCodec.OpenResult.WrongPassphrase -> {
+        return when (val r = VaultCodec.openWithKeys(bytes, passphrase, keyFileMaterial)) {
+            is VaultCodec.OpenKeysResult.Success -> LoadResult.Opened(r.vault, r.keys)
+            is VaultCodec.OpenKeysResult.WrongPassphrase -> {
                 val info = VaultCodec.inspectStructure(bytes)
                 if (info.keyFileUsed && keyFileMaterial == null) {
                     LoadResult.NeedsKeyFile("This vault also needs its key file")
@@ -163,15 +164,14 @@ class VaultStore(context: Context) {
                     LoadResult.WrongPassphrase(r.detail)
                 }
             }
-            is VaultCodec.OpenResult.Corrupt -> LoadResult.Corrupt(r.detail)
-            is VaultCodec.OpenResult.Unsupported -> LoadResult.Corrupt(r.detail)
+            is VaultCodec.OpenKeysResult.Corrupt -> LoadResult.Corrupt(r.detail)
+            is VaultCodec.OpenKeysResult.Unsupported -> LoadResult.Corrupt(r.detail)
         }
     }
 
     fun delete(vaultId: String): Boolean {
-        val ok = vaultFile(vaultId).delete()
-        recoveryFile(vaultId).delete()
-        return ok
+        secureDelete(vaultFile(vaultId))
+        return !vaultFile(vaultId).exists()
     }
 
     // -------------------------------------------------------------- key files
@@ -185,18 +185,31 @@ class VaultStore(context: Context) {
     // --------------------------------------------------------------- audit log
 
     /** The audit log is itself stored inside an `.evorez` container. */
-    fun saveAudit(entries: List<AuditLog.Entry>, passphrase: CharArray, keyFileMaterial: ByteArray?): Boolean {
-        val vault = Vault(name = "audit", items = emptyList())
-        val payload = AuditLog.encode(entries)
-        val sealed = VaultCodec.sealWithPayload(vault, payload, passphrase, keyFileMaterial, Crypto.MIN_ITERATIONS)
+    fun saveAudit(entries: List<AuditLog.Entry>, keys: VaultCodec.SessionKeys): Boolean {
+        val holder = Vault(name = "activity-log", items = emptyList())
+        val sealed = VaultCodec.sealWithKeys(holder, AuditLog.encode(entries), keys)
         return atomicWrite(auditFile, sealed)
     }
 
-    fun loadAudit(passphrase: CharArray, keyFileMaterial: ByteArray?): List<AuditLog.Entry> {
+    fun loadAudit(keys: VaultCodec.SessionKeys): List<AuditLog.Entry> {
         if (!auditFile.exists()) return emptyList()
         val bytes = runCatching { auditFile.readBytes() }.getOrNull() ?: return emptyList()
-        val payload = VaultCodec.openPayload(bytes, passphrase, keyFileMaterial) ?: return emptyList()
-        return AuditLog.decode(payload)
+        val result = VaultCodec.openPayloadWithKeys(bytes, keys)
+        return if (result is VaultCodec.PayloadResult.Success) AuditLog.decode(result.payload) else emptyList()
+    }
+
+    fun saveBlob(keys: VaultCodec.SessionKeys, payload: ByteArray, target: File): Boolean {
+        val holder = Vault(name = target.name, items = emptyList())
+        val sealed = VaultCodec.sealWithKeys(holder, payload, keys)
+        if (VaultCodec.openPayloadWithKeys(sealed, keys) !is VaultCodec.PayloadResult.Success) return false
+        return atomicWrite(target, sealed)
+    }
+
+    fun readBlob(keys: VaultCodec.SessionKeys, source: File): ByteArray? {
+        if (!source.exists()) return null
+        val bytes = runCatching { source.readBytes() }.getOrNull() ?: return null
+        val result = VaultCodec.openPayloadWithKeys(bytes, keys)
+        return if (result is VaultCodec.PayloadResult.Success) result.payload else null
     }
 
     /** Overwrites file contents with zeroes before deleting, where possible. */
@@ -210,11 +223,11 @@ class VaultStore(context: Context) {
         runCatching { file.delete() }
     }
 
-    val backupsDir: File get() = File(root, "backups")
-
     fun sizeBytes(): Long = root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
     fun rootDir(): File = root
 
-    fun auditFileRef(): File = auditFile
+    companion object {
+        private val EMPTY = CharArray(0)
+    }
 }

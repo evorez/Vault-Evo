@@ -296,6 +296,56 @@ object VaultCodec {
         }
     }
 
+    /**
+     * Opens a container using already-derived [keys].  Verification is
+     * complete (header checksum, header HMAC, GCM tag, payload hash), so a
+     * caller that has just sealed a container can prove it opens before
+     * committing it to disk.
+     */
+    fun openPayloadWithKeys(bytes: ByteArray, keys: SessionKeys): PayloadResult {
+        if (bytes.size < 12) {
+            return PayloadResult.Corrupt(CorruptReason.TRUNCATED, "file is smaller than a container header")
+        }
+        return try {
+            val d = DataInputStream(ByteArrayInputStream(bytes))
+            val magic = ByteArray(4).also { d.readFully(it) }
+            if (!Bytes.constantTimeEquals(magic, VaultHeaderFormat.MAGIC_BYTES)) {
+                return PayloadResult.Corrupt(CorruptReason.MAGIC, "bad magic bytes")
+            }
+            val version = d.readUnsignedShort()
+            if (version != VaultHeaderFormat.CURRENT_VERSION) {
+                return PayloadResult.Unsupported("unsupported container version $version")
+            }
+            val flags = d.readUnsignedShort()
+            val headerLength = d.readInt()
+            if (headerLength <= 0 || headerLength > bytes.size - 12) {
+                return PayloadResult.Corrupt(CorruptReason.TRUNCATED, "invalid header length $headerLength")
+            }
+            val headerBytes = ByteArray(headerLength).also { d.readFully(it) }
+            val ciphertext = ByteArray(bytes.size - 12 - headerLength)
+            d.readFully(ciphertext)
+            val prefix = VaultHeaderFormat.decodePrefix(headerBytes)
+            val header = VaultHeaderFormat.decode(headerBytes)
+            if (header.headerChecksum != VaultHeaderFormat.checksum(prefix)) {
+                return PayloadResult.Corrupt(CorruptReason.HEADER_CHECKSUM, "header checksum mismatch")
+            }
+            if (!Bytes.constantTimeEquals(Crypto.hmacSha256(keys.macKey, prefix), header.headerHmac)) {
+                return PayloadResult.WrongPassphrase("header authentication failed")
+            }
+            if (ciphertext.size.toLong() != header.ciphertextLength) {
+                return PayloadResult.Corrupt(CorruptReason.TRUNCATED, "ciphertext length mismatch")
+            }
+            val plaintext = Crypto.aesGcmDecrypt(keys.encryptionKey, header.iv, ciphertext, aadBytes(header, flags and 1 != 0))
+                ?: return PayloadResult.WrongPassphrase("payload authentication failed")
+            if (!Bytes.constantTimeEquals(Crypto.sha256(plaintext), header.payloadSha256)) {
+                return PayloadResult.Corrupt(CorruptReason.PAYLOAD_HASH, "decrypted payload hash mismatch")
+            }
+            PayloadResult.Success(plaintext, header, keys)
+        } catch (t: Throwable) {
+            PayloadResult.Corrupt(CorruptReason.TRUNCATED, "container could not be opened with the session keys: ${t.message}")
+        }
+    }
+
     /** Opens any container and returns the decrypted payload bytes. */
     fun openPayload(bytes: ByteArray, passphrase: CharArray, keyFileMaterial: ByteArray?): PayloadResult {
         if (bytes.size < 12) {

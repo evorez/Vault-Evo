@@ -1,0 +1,302 @@
+package `in`.evorez.vault.app.ui
+
+import android.app.Activity
+import android.content.Context
+import android.graphics.Typeface
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import `in`.evorez.vault.app.security.AndroidCrypto
+import `in`.evorez.vault.core.audit.AuditLog
+import `in`.evorez.vault.core.format.VaultCodec
+import `in`.evorez.vault.core.model.Vault
+import `in`.evorez.vault.core.session.SessionManager
+
+/**
+ * The one Activity of the app.
+ *
+ * It owns the session, the unlocked vault and the navigation state, and swaps
+ * the whole view tree between screens.  Keeping navigation in a single
+ * Activity means a lock is simply "render the lock screen", which is the
+ * safest possible way to guarantee that no decrypted view survives a lock.
+ */
+open class VaultApp : Activity() {
+
+    lateinit var store: `in`.evorez.vault.app.data.VaultStore
+        private set
+
+    val session = SessionManager()
+
+    /** Session keys for the unlocked vault; wiped on lock. */
+    private var keys: VaultCodec.SessionKeys? = null
+
+    /** In-memory audit trail for the current session. */
+    var audit: List<AuditLog.Entry> = emptyList()
+
+    var vault: Vault? = null
+
+    var activeVaultId: String? = null
+
+    /** Which top-level tab is showing: 0 Home, 1 Vault, 2 Notes, 3 Security, 4 Settings. */
+    var tab: Int = 0
+
+    var root: FrameLayout? = null
+    private var ticker: Runnable? = null
+    private val handler = Handler(Looper.getMainLooper())
+
+    /** Current screen renderer. */
+    private var screen: (FrameLayout) -> Unit = { showLock(it) }
+
+    // ------------------------------------------------------------- lifecycle
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        AndroidCrypto.init(this)
+        Ui.Colors.mode = AndroidCrypto.themeMode
+        val accent = AndroidCrypto.accentIndex.coerceIn(0, Ui.ACCENTS.size - 1)
+        Ui.Colors.accent = Ui.ACCENTS[accent].second
+        store = `in`.evorez.vault.app.data.VaultStore(this)
+        session.autoLockTimeoutMillis = AndroidCrypto.autoLockMillis
+        session.lockOnBackground = AndroidCrypto.lockOnBackground
+
+        window.setFlags(
+            WindowManager.LayoutParams.FLAG_SECURE,
+            WindowManager.LayoutParams.FLAG_SECURE
+        )
+
+        val frame = FrameLayout(this)
+        frame.setBackgroundColor(Ui.Colors.background)
+        root = frame
+        setContentView(frame)
+
+        // Resume the last vault's lock screen when one exists, otherwise onboard.
+        val summaries = store.summarise()
+        val lastId = AndroidCrypto.lastVaultId?.takeIf { id -> summaries.any { it.id == id } }
+        activeVaultId = lastId ?: summaries.firstOrNull()?.id
+        if (activeVaultId != null) {
+            render { showLock(it) }
+        } else {
+            render { showOnboarding(it) }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (session.onBackground()) {
+            wipeKeys()
+            render { showLock(it) }
+        }
+    }
+
+    override fun onDestroy() {
+        stopTicker()
+        wipeKeys()
+        super.onDestroy()
+    }
+
+    /** Any user interaction keeps the session alive. */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean {
+        session.touch()
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun startTicker() {
+        stopTicker()
+        val r = object : Runnable {
+            override fun run() {
+                if (session.state == SessionManager.State.UNLOCKED && session.tick()) {
+                    wipeKeys()
+                    render { showLock(it) }
+                    return
+                }
+                // Screens that need a live clock register a callback here.
+                onTick?.invoke()
+                handler.postDelayed(this, 1000L)
+            }
+        }
+        ticker = r
+        handler.postDelayed(r, 1000L)
+    }
+
+    private fun stopTicker() {
+        ticker?.let { handler.removeCallbacks(it) }
+        ticker = null
+    }
+
+    /** Set by screens that render a countdown (authenticator, session timer). */
+    var onTick: (() -> Unit)? = null
+
+    // ------------------------------------------------------------ navigation
+
+    /** Replaces the whole screen. */
+    fun render(block: (FrameLayout) -> Unit) {
+        val frame = root ?: return
+        frame.removeAllViews()
+        screen = block
+        block(frame)
+    }
+
+    fun rerender() {
+        render(screen)
+    }
+
+    /**
+     * Returns to the main shell (optionally selecting a tab).  Every
+     * "save / cancel / back" action goes through here so that a finished
+     * editor never re-opens itself.
+     */
+    fun goHome(targetTab: Int = tab) {
+        tab = targetTab
+        render { showShell(it) }
+    }
+
+    fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    // -------------------------------------------------------------- sessions
+
+    fun onUnlocked(vault: Vault, keys: VaultCodec.SessionKeys) {
+        this.vault = vault
+        this.keys = keys
+        this.activeVaultId = vault.id
+        this.tab = 0
+        session.unlock(vault)
+        AndroidCrypto.lastVaultId = vault.id
+        audit = AuditLog.record(audit, AuditLog.Event.VAULT_OPENED, vault.name)
+        persistAudit()
+        startTicker()
+        render { showShell(it) }
+    }
+
+    fun lock() {
+        if (vault != null) {
+            audit = AuditLog.record(audit, AuditLog.Event.VAULT_LOCKED, vault?.name ?: "")
+        }
+        session.lock()
+        wipeKeys()
+        vault = null
+        stopTicker()
+        render { showLock(it) }
+    }
+
+    private fun wipeKeys() {
+        keys?.wipe()
+        keys = null
+        audit = emptyList()
+        onTick = null
+    }
+
+    /**
+     * Saves the current vault in memory.  Edits are always written through the
+     * session keys; if that fails the caller is told, and the in-memory vault
+     * is not silently treated as saved.
+     */
+    fun saveVault(): Boolean {
+        val current = vault ?: return false
+        val k = keys ?: return false
+        val updated = current.copy(modifiedAt = System.currentTimeMillis())
+        val ok = store.saveWithKeys(updated, k)
+        if (ok) vault = updated
+        return ok
+    }
+
+    fun edit(block: (Vault) -> Vault): Boolean {
+        val current = vault ?: return false
+        vault = block(current).copy(modifiedAt = System.currentTimeMillis())
+        return saveVault()
+    }
+
+    fun record(event: AuditLog.Event, subject: String, detail: String = "") {
+        audit = AuditLog.record(audit, event, subject, detail = detail)
+        persistAudit()
+    }
+
+    private fun persistAudit() {
+        val k = keys ?: return
+        runCatching { store.saveAudit(audit, k) }
+    }
+
+    // --------------------------------------------------------------- helpers
+
+    fun scroll(child: View): ScrollView = ScrollView(this).apply {
+        isFillViewport = true
+        addView(child)
+    }
+
+    fun column(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(Ui.dp(this@VaultApp, 20f), Ui.dp(this@VaultApp, 18f), Ui.dp(this@VaultApp, 20f), Ui.dp(this@VaultApp, 40f))
+    }
+
+    fun row(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+
+    fun field(hint: String, value: String = "", password: Boolean = false, multiline: Boolean = false): EditText =
+        EditText(this).apply {
+            this.hint = hint
+            setText(value)
+            textSize = 15f
+            setTextColor(Ui.Colors.textPrimary)
+            setHintTextColor(Ui.Colors.textTertiary)
+            background = Ui.glass(this@VaultApp, 14f, 0x1AFFFFFF)
+            setPadding(Ui.dp(this@VaultApp, 14f), Ui.dp(this@VaultApp, 12f), Ui.dp(this@VaultApp, 14f), Ui.dp(this@VaultApp, 12f))
+            if (password) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            if (multiline) {
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                minLines = 3
+                gravity = Gravity.TOP or Gravity.START
+            }
+            setSingleLine(!multiline)
+        }
+
+    fun primaryButton(text: String, onClick: () -> Unit): TextView =
+        TextView(this).apply {
+            this.text = text
+            gravity = Gravity.CENTER
+            textSize = 15.5f
+            setTextColor(0xFF101018.toInt())
+            typeface = Ui.typeface(Typeface.BOLD)
+            background = Ui.accentPill(this@VaultApp, 16f)
+            setPadding(Ui.dp(this@VaultApp, 18f), Ui.dp(this@VaultApp, 15f), Ui.dp(this@VaultApp, 18f), Ui.dp(this@VaultApp, 15f))
+            press()
+            setOnClickListener { onClick() }
+        }
+
+    fun secondaryButton(text: String, onClick: () -> Unit): TextView =
+        TextView(this).apply {
+            this.text = text
+            gravity = Gravity.CENTER
+            textSize = 14.5f
+            setTextColor(Ui.Colors.textPrimary)
+            background = Ui.glass(this@VaultApp, 16f)
+            setPadding(Ui.dp(this@VaultApp, 16f), Ui.dp(this@VaultApp, 13f), Ui.dp(this@VaultApp, 16f), Ui.dp(this@VaultApp, 13f))
+            press()
+            setOnClickListener { onClick() }
+        }
+
+    fun spacer(heightDp: Float = 12f): View = View(this).apply {
+        layoutParams = LinearLayout.LayoutParams(1, Ui.dp(this@VaultApp, heightDp))
+    }
+
+    fun card(child: View, radius: Float = 20f): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = Ui.glass(this@VaultApp, radius)
+        setPadding(Ui.dp(this@VaultApp, 16f), Ui.dp(this@VaultApp, 14f), Ui.dp(this@VaultApp, 16f), Ui.dp(this@VaultApp, 14f))
+        addView(child)
+    }
+}

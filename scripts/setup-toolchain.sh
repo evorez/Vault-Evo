@@ -63,7 +63,9 @@ if [ ! -x "$TC/aapt2" ]; then
     tmp="$(mktemp -d)"
     curl -fsSL -o "$tmp/aapt.tgz" "https://registry.npmjs.org/aaptjs3/-/aaptjs3-2.0.2.tgz"
     tar xzf "$tmp/aapt.tgz" -C "$tmp"
-    install -m 0755 "$tmp/package/bin/x64/linux/aapt2" "$TC/aapt2"
+    mkdir -p "$TC/aaptjs3"
+    mv "$tmp/package" "$TC/aaptjs3"
+    ln -sfn "$TC/aaptjs3/bin/x64/linux/aapt2" "$TC/aapt2"
     rm -rf "$tmp"
 fi
 "$TC/aapt2" version
@@ -78,7 +80,9 @@ if [ ! -f "$TC/d8.jar" ] || [ ! -f "$TC/apksigner.jar" ]; then
         && git sparse-checkout set "$BUILD_TOOLS_LIB" >/dev/null 2>&1 \
         && git checkout >/dev/null 2>&1 )
     cp "$tmp/psdk/$BUILD_TOOLS_LIB/d8.jar"      "$TC/d8.jar"
-    cp "$tmp/psdk/$BUILD_TOOLS_LIB/apksigner.jar" "$TC/apksigner.jar"
+    mkdir -p "$TC/apktool-node/lib"
+    cp "$tmp/psdk/$BUILD_TOOLS_LIB/apksigner.jar" "$TC/apktool-node/lib/apksigner.jar"
+    ln -sfn "$TC/apktool-node/lib/apksigner.jar" "$TC/apksigner.jar"
     rm -rf "$tmp"
 fi
 

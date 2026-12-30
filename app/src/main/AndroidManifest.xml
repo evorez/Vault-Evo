@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="in.evorez.vault.agent2">
+
+    <!--
+      Evorez Vault requests NO permissions at all in this build:
+      no INTERNET, no storage, no contacts, no location.  The optional
+      Google Drive integration is not present in the Agent 2 build (see
+      docs/ROADMAP.md) precisely so that the manifest can stay permission-free.
+    -->
+
+    <application
+        android:name=".EvorezApp"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:label="Evorez Vault"
+        android:icon="@drawable/ic_vault"
+        android:roundIcon="@drawable/ic_vault"
+        android:theme="@style/EvorezTheme"
+        android:usesCleartextTraffic="false"
+        android:supportsRtl="true"
+        android:hardwareAccelerated="true">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="Evorez Vault"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
+            android:windowSoftInputMode="adjustResize"
+            android:excludeFromRecents="false"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
