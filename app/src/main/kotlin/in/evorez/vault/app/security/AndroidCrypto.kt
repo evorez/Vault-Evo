@@ -64,8 +64,8 @@ object AndroidCrypto {
         val key = ks.getKey(KEY_ALIAS, null) as? SecretKey ?: return false
         val factory = javax.crypto.SecretKeyFactory.getInstance(key.algorithm, ANDROID_KEYSTORE)
         val info = factory.getKeySpec(key, android.security.keystore.KeyInfo::class.java) as android.security.keystore.KeyInfo
-        val securityLevel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) info.securityLevel else -1
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val securityLevel = info.securityLevel
             securityLevel == android.security.keystore.KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT ||
                 securityLevel == android.security.keystore.KeyProperties.SECURITY_LEVEL_STRONGBOX ||
                 securityLevel == android.security.keystore.KeyProperties.SECURITY_LEVEL_SOFTWARE
