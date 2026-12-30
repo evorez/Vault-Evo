@@ -86,6 +86,17 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: build-logs
+          path: |
+            core-test.log
+            apk-build.log
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v5
