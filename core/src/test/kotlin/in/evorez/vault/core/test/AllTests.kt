@@ -1,0 +1,25 @@
+package `in`.evorez.vault.core.test
+
+/**
+ * JVM entry point for the host-side core test suite.
+ *
+ * Run with scripts/test-core.sh.  Exits non-zero when any check fails so the
+ * result can gate CI.
+ */
+object AllTests {
+
+    @JvmStatic
+    fun main(args: Array<String>) {
+        CryptoTests.register()
+        VaultCodecTests.register()
+        OtpTests.register()
+        GeneratorTests.register()
+        ImportExportTests.register()
+        BackupDoctorTests.register()
+        AuditTests.register()
+        SessionTests.register()
+
+        val ok = Check.runAll()
+        if (!ok) kotlin.system.exitProcess(1)
+    }
+}

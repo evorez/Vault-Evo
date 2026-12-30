@@ -1,0 +1,38 @@
+# ---------- Gradle / Android build output ----------
+*.iml
+.gradle/
+.local.properties
+/build
+/app/build
+/core/build
+/probe/build
+/.idea
+/.cxx
+/captures
+.externalNativeBuild
+.cxx/
+
+# ---------- Sandbox-only toolchain (never commit binaries) ----------
+.toolchain/
+/tools/
+*.keystore
+*.jks
+
+# ---------- Build artefacts ----------
+*.apk
+*.aab
+*.apks
+*.idsig
+artifacts/
+
+# ---------- OS / editor ----------
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# ---------- Kotlin / Java ----------
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+__pycache__/
