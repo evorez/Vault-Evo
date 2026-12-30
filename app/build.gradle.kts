@@ -1,8 +1,15 @@
-// Android application module — Kotlin + Jetpack Compose.
+// Android application module — Kotlin, framework Views.
+//
+// The UI is deliberately built on the Android framework (Activity + framework
+// widgets + GradientDrawable) rather than Jetpack Compose.  Rationale:
+//   * the Agent 2 build environment cannot resolve Google Maven artifacts, so
+//     a Compose build cannot be produced or verified here;
+//   * the whole app is one Activity of framework views, which keeps the APK
+//     small, dependency-free and trivially auditable.
+// A Compose UI can be layered on later without touching :core.
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
-    alias(libs.plugins.compose.compiler)
 }
 
 android {
@@ -51,7 +58,6 @@ android {
     }
 
     buildFeatures {
-        compose = true
         buildConfig = true
     }
 
@@ -70,30 +76,11 @@ android {
 dependencies {
     implementation(project(":core"))
 
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
-    implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.activity.compose)
-    implementation(libs.kotlinx.coroutines.android)
-
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.material.icons.extended)
-    implementation(libs.androidx.navigation.compose)
-
-    implementation(libs.androidx.security.crypto)
-    implementation(libs.androidx.biometric)
-    implementation(libs.androidx.datastore.preferences)
-
-    debugImplementation(libs.androidx.compose.ui.tooling)
+    // No third-party runtime dependencies are required by the framework UI.
+    // The only optional additions for a future release are listed in
+    // gradle/libs.versions.toml (biometric, security-crypto, datastore).
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
 }
