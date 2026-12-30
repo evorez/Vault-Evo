@@ -18,6 +18,8 @@ object AllTests {
         BackupDoctorTests.register()
         AuditTests.register()
         SessionTests.register()
+        VaultOpsTests.register()
+        CertificateTests.register()
 
         val ok = Check.runAll()
         if (!ok) kotlin.system.exitProcess(1)

@@ -18,6 +18,7 @@ import `in`.evorez.vault.core.model.LoginItem
 import `in`.evorez.vault.core.model.NoteItem
 import `in`.evorez.vault.core.model.NoteKind
 import `in`.evorez.vault.core.model.TotpItem
+import `in`.evorez.vault.core.model.Vault
 import `in`.evorez.vault.core.model.VaultItem
 import `in`.evorez.vault.core.model.now
 import `in`.evorez.vault.core.session.ClipboardGuard
@@ -500,4 +501,203 @@ fun VaultApp.showAuthenticator(frame: FrameLayout) {
         it.layoutParams = LinearLayout.LayoutParams(-1, -2)
     })
     col.addView(spacer(24f))
+}
+
+/**
+ * Bulk selection screen.  The user ticks items, then applies one action to
+ * every selection through [VaultOps].
+ */
+fun VaultApp.showBulkActions(frame: FrameLayout) {
+    val vault = vault ?: return
+    val scroll = android.widget.ScrollView(this).apply {
+        isFillViewport = true
+        setBackgroundColor(Ui.Colors.background)
+        addView(column())
+    }
+    frame.addView(scroll)
+    val col = scroll.getChildAt(0) as LinearLayout
+    val selected = HashSet<String>()
+
+    col.addView(Text.label(this, "Bulk actions"))
+    col.addView(spacer(6f))
+    col.addView(Text.title(this, "Select items", 22f))
+    col.addView(spacer(14f))
+
+    for (item in vault.active()) {
+        val box = android.widget.CheckBox(this).apply {
+            text = item.title.ifEmpty { "(untitled)" }
+            textSize = 14.5f
+            setTextColor(Ui.Colors.textPrimary)
+            setOnCheckedChangeListener { _, checked ->
+                if (checked) selected += item.id else selected -= item.id
+            }
+        }
+        col.addView(box)
+        col.addView(spacer(4f))
+    }
+    col.addView(spacer(14f))
+
+    val folderField = field("Move to folder (blank = no folder)")
+    val tagField = field("Tags to add (comma separated)")
+    col.addView(folderField); col.addView(spacer(8f))
+    col.addView(tagField); col.addView(spacer(14f))
+
+    fun apply(label: String, block: (Vault) -> Vault) {
+        col.addView(secondaryButton(label) {
+            if (selected.isEmpty()) {
+                toast("Select at least one item")
+                return@secondaryButton
+            }
+            val updated = block(vault)
+            this.vault = updated
+            if (saveVault()) {
+                record(AuditLog.Event.ITEM_UPDATED, "$label (${selected.size} items)")
+                toast("$label: ${selected.size} item(s)")
+                goHome(1)
+            } else {
+                toast("Could not save")
+            }
+        }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Ui.dp(this@showBulkActions, 8f) } })
+    }
+
+    apply("Move to folder") { v ->
+        val name = folderField.text.toString().trim()
+        val folderId = v.folders.firstOrNull { it.name.equals(name, ignoreCase = true) }?.id
+        `in`.evorez.vault.core.ops.VaultOps.moveToFolder(v, selected, folderId)
+    }
+    apply("Add tags") { v ->
+        `in`.evorez.vault.core.ops.VaultOps.addTags(v, selected, tagField.text.toString().split(','))
+    }
+    apply("Favourite") { v -> `in`.evorez.vault.core.ops.VaultOps.setFavorite(v, selected, true) }
+    apply("Pin") { v -> `in`.evorez.vault.core.ops.VaultOps.setPinned(v, selected, true) }
+    apply("Archive") { v -> `in`.evorez.vault.core.ops.VaultOps.setArchived(v, selected, true) }
+    apply("Move to trash") { v -> `in`.evorez.vault.core.ops.VaultOps.setTrashed(v, selected, true) }
+    col.addView(spacer(6f))
+    col.addView(secondaryButton("Back") { goHome(1) }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
+}
+
+/** Developer project detail with certificate/keystore inspection. */
+fun VaultApp.showDevProject(frame: FrameLayout, itemId: String) {
+    val vault = vault ?: return
+    val project = vault.find(itemId) as? DevProjectItem ?: run {
+        goHome(1)
+        return
+    }
+    val scroll = android.widget.ScrollView(this).apply {
+        isFillViewport = true
+        setBackgroundColor(Ui.Colors.background)
+        addView(column())
+    }
+    frame.addView(scroll)
+    val col = scroll.getChildAt(0) as LinearLayout
+
+    col.addView(Text.label(this, "Developer project"))
+    col.addView(spacer(6f))
+    col.addView(Text.title(this, project.title, 22f))
+    col.addView(spacer(4f))
+    col.addView(Text.body(this, project.packageName ?: "no package name", 13f, Ui.Colors.textTertiary))
+    col.addView(spacer(16f))
+
+    col.addView(card(LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(Text.label(this@showDevProject, "Secrets"))
+        addView(spacer(6f))
+        if (project.developmentSecrets.isEmpty() && project.productionSecrets.isEmpty()) {
+            addView(Text.body(this@showDevProject, "No secrets stored for this project yet.", 13f))
+        } else {
+            for (f in project.developmentSecrets + project.productionSecrets) {
+                addView(Text.body(this@showDevProject, "${f.name} = ••••••••", 13f))
+                addView(spacer(2f))
+            }
+        }
+    }))
+    col.addView(spacer(12f))
+
+    col.addView(Text.label(this, "Certificates (${project.certificates.size})"))
+    col.addView(spacer(8f))
+    for (cert in project.certificates) {
+        val days = `in`.evorez.vault.core.cert.CertificateInspector.daysUntilExpiry(cert)
+        col.addView(card(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(Text.title(this@showDevProject, cert.owner, 13.5f))
+            addView(spacer(4f))
+            addView(Text.body(this@showDevProject, "SHA-256 ${cert.sha256}", 11f, Ui.Colors.textTertiary))
+            addView(spacer(4f))
+            addView(Text.body(this@showDevProject,
+                if (days < 0) "EXPIRED ${-days} day(s) ago" else "Valid for $days more day(s)",
+                12.5f, if (days < 0) Ui.Colors.danger else Ui.Colors.textSecondary))
+        }).also { it.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Ui.dp(this@showDevProject, 8f) } })
+    }
+
+    col.addView(secondaryButton("Inspect a certificate or keystore file") {
+        pendingDevProjectId = project.id
+        val intent = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(android.content.Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        @Suppress("DEPRECATION")
+        startActivityForResult(intent, REQUEST_PICK_CERT)
+    }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
+    col.addView(spacer(14f))
+
+    if (project.recoveryInstructions.isNotBlank()) {
+        col.addView(Text.label(this, "Recovery instructions"))
+        col.addView(spacer(6f))
+        col.addView(Text.body(this, project.recoveryInstructions, 13f))
+        col.addView(spacer(14f))
+    }
+
+    col.addView(secondaryButton("Back") { goHome(1) }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
+}
+
+var pendingDevProjectId: String? = null
+const val REQUEST_PICK_CERT = 4401
+const val REQUEST_PICK_KEYSTORE_PASSWORD = 4402
+
+fun VaultApp.showKeystorePasswordPrompt(frame: FrameLayout) {
+    val scroll = android.widget.ScrollView(this).apply {
+        isFillViewport = true
+        setBackgroundColor(Ui.Colors.background)
+        addView(column())
+    }
+    frame.addView(scroll)
+    val col = scroll.getChildAt(0) as LinearLayout
+    col.addView(Text.label(this, "Keystore"))
+    col.addView(spacer(6f))
+    col.addView(Text.title(this, "Unlock keystore to read metadata", 20f))
+    col.addView(spacer(6f))
+    col.addView(Text.body(this, "The password is used once, in memory, to read the certificate. It is not stored and the keystore is not modified.", 13f))
+    col.addView(spacer(14f))
+    val passField = field("Keystore password", password = true)
+    col.addView(passField); col.addView(spacer(12f))
+    col.addView(primaryButton("Read metadata") {
+        val bytes = `in`.evorez.vault.app.ui.pendingCertBytes
+        if (bytes == null) { goHome(1); return@primaryButton }
+        val entries = `in`.evorez.vault.core.cert.CertificateInspector.inspectKeystore(bytes, passField.text.toString().toCharArray())
+        if (entries.isEmpty()) {
+            toast("Wrong password or unsupported keystore")
+        } else {
+            storeCertificates(entries.map { it.meta }, pendingDevProjectId)
+            `in`.evorez.vault.app.ui.pendingCertBytes = null
+            toast("Imported ${entries.size} certificate(s)")
+            goHome(1)
+        }
+    }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
+    col.addView(spacer(10f))
+    col.addView(secondaryButton("Cancel") { `in`.evorez.vault.app.ui.pendingCertBytes = null; goHome(1) }.also {
+        it.layoutParams = LinearLayout.LayoutParams(-1, -2)
+    })
+}
+
+var pendingCertBytes: ByteArray? = null
+
+fun VaultApp.storeCertificates(list: List<`in`.evorez.vault.core.model.CertificateMeta>, projectId: String?) {
+    if (projectId == null || list.isEmpty()) return
+    edit { v ->
+        v.copy(items = v.items.map { item ->
+            if (item is DevProjectItem && item.id == projectId) {
+                item.copy(certificates = item.certificates + list, modifiedAt = now())
+            } else item
+        })
+    }
 }

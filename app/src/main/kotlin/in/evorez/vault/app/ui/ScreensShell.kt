@@ -266,6 +266,16 @@ fun VaultApp.renderVaultTab(frame: FrameLayout) {
     val vault = vault ?: return
 
     col.addView(Text.title(this, "Vault", 26f))
+    col.addView(spacer(10f))
+    val actionsRow = row()
+    val bulkBtn = secondaryButton("Select / bulk") { render { showBulkActions(it) } }
+    bulkBtn.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+    val authBtn = secondaryButton("Authenticator") { render { showAuthenticator(it) } }
+    authBtn.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+    actionsRow.addView(bulkBtn)
+    actionsRow.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(Ui.dp(app, 8f), 1) })
+    actionsRow.addView(authBtn)
+    col.addView(actionsRow)
     col.addView(spacer(14f))
 
     // Filter chips

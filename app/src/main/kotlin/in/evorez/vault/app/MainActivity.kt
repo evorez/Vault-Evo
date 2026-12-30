@@ -13,7 +13,13 @@ import `in`.evorez.vault.app.ui.pendingAttachment
 import `in`.evorez.vault.app.ui.pendingAttachmentName
 import `in`.evorez.vault.app.ui.pendingImportBytes
 import `in`.evorez.vault.app.ui.pendingImportName
+import `in`.evorez.vault.app.ui.showDevProject
 import `in`.evorez.vault.app.ui.showImportPreview
+import `in`.evorez.vault.app.ui.showKeystorePasswordPrompt
+import `in`.evorez.vault.app.ui.pendingCertBytes
+import `in`.evorez.vault.app.ui.pendingDevProjectId
+import `in`.evorez.vault.app.ui.REQUEST_PICK_CERT
+import `in`.evorez.vault.app.ui.storeCertificates
 import `in`.evorez.vault.app.ui.showItemEditor
 import `in`.evorez.vault.core.model.Attachment
 import `in`.evorez.vault.core.util.Bytes
@@ -46,6 +52,24 @@ class MainActivity : VaultApp() {
                 pendingImportBytes = bytes
                 pendingImportName = uri.lastPathSegment ?: "import.csv"
                 render { showImportPreview(it) }
+            }
+            REQUEST_PICK_CERT -> {
+                val uri = data?.data ?: return
+                val bytes = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() ?: return
+                val name = uri.lastPathSegment ?: "file"
+                if (`in`.evorez.vault.core.cert.CertificateInspector.looksLikeKeystore(bytes, name)) {
+                    pendingCertBytes = bytes
+                    render { showKeystorePasswordPrompt(it) }
+                } else {
+                    val meta = `in`.evorez.vault.core.cert.CertificateInspector.inspectCertificate(bytes)
+                    if (meta == null) {
+                        toast("That file is not a certificate or keystore")
+                    } else {
+                        storeCertificates(listOf(meta), pendingDevProjectId)
+                        toast("Certificate imported")
+                        render { showDevProject(it, pendingDevProjectId ?: "") }
+                    }
+                }
             }
             REQUEST_PICK_ATTACHMENT -> {
                 val uri = data?.data ?: return

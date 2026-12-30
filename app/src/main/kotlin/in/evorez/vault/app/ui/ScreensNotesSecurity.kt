@@ -16,6 +16,8 @@ import `in`.evorez.vault.core.model.NoteKind
 import `in`.evorez.vault.core.model.TotpItem
 import `in`.evorez.vault.core.model.VaultItem
 
+var activeNotebookId: String? = null
+
 /** Notes tab: notebook chips, pinned notes, list of notes. */
 fun VaultApp.renderNotesTab(frame: FrameLayout) {
     val app = this
@@ -23,11 +25,38 @@ fun VaultApp.renderNotesTab(frame: FrameLayout) {
     val col = scroll.getChildAt(0) as LinearLayout
     val vault = vault ?: return
     val notes = vault.notes().filter { !it.trashed && !it.archived }
+        .filter { activeNotebookId == null || it.notebookId == activeNotebookId }
 
     col.addView(Text.title(this, "Notes", 26f))
     col.addView(spacer(4f))
     col.addView(Text.body(this, "${notes.size} encrypted note${if (notes.size == 1) "" else "s"} · every note lives inside the vault container", 13f, Ui.Colors.textTertiary))
-    col.addView(spacer(16f))
+    col.addView(spacer(12f))
+
+    // Notebook selector (nested tree flattened into chips).
+    val tree = `in`.evorez.vault.core.ops.VaultOps.notebookTree(vault.notebooks)
+    if (vault.notebooks.isNotEmpty()) {
+        val chipRow = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun addChip(label: String, notebookId: String?) {
+            val selected = activeNotebookId == notebookId
+            val chip = TextView(this).apply {
+                text = label
+                textSize = 12.5f
+                setTextColor(if (selected) 0xFF101018.toInt() else Ui.Colors.textSecondary)
+                background = if (selected) Ui.accentPill(app, 14f) else Ui.glass(app, 14f)
+                setPadding(Ui.dp(app, 14f), Ui.dp(app, 8f), Ui.dp(app, 14f), Ui.dp(app, 8f))
+                press()
+                setOnClickListener { activeNotebookId = notebookId; refreshTab() }
+            }
+            chips.addView(chip)
+            chips.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(Ui.dp(app, 8f), 1) })
+        }
+        addChip("All notes", null)
+        for (nb in vault.notebooks) addChip(nb.name, nb.id)
+        chipRow.addView(chips)
+        col.addView(chipRow)
+        col.addView(spacer(12f))
+    }
 
     if (notes.isEmpty()) {
         col.addView(card(LinearLayout(this).apply {

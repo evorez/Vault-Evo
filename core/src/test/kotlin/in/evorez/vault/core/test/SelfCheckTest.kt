@@ -20,6 +20,8 @@ class SelfCheckTest {
         BackupDoctorTests.register()
         AuditTests.register()
         SessionTests.register()
+        VaultOpsTests.register()
+        CertificateTests.register()
         assertTrue("one or more core checks failed", Check.runAll())
     }
 }
