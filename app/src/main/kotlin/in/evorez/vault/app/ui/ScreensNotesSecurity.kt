@@ -380,6 +380,10 @@ fun VaultApp.renderSettingsTab(frame: FrameLayout) {
         it.layoutParams = LinearLayout.LayoutParams(-1, -2)
     })
     col.addView(spacer(8f))
+    col.addView(secondaryButton("Change master passphrase") { render { showRekey(it) } }.also {
+        it.layoutParams = LinearLayout.LayoutParams(-1, -2)
+    })
+    col.addView(spacer(8f))
     col.addView(secondaryButton("Export encrypted backup") { backupNow() }.also {
         it.layoutParams = LinearLayout.LayoutParams(-1, -2)
     })

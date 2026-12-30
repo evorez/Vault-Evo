@@ -21,6 +21,7 @@ import android.widget.Toast
 import `in`.evorez.vault.app.security.AndroidCrypto
 import `in`.evorez.vault.app.security.DeviceSession
 import `in`.evorez.vault.core.audit.AuditLog
+import `in`.evorez.vault.core.crypto.Crypto
 import `in`.evorez.vault.core.format.VaultCodec
 import `in`.evorez.vault.core.model.Vault
 import `in`.evorez.vault.core.session.SessionManager
@@ -165,6 +166,39 @@ open class VaultApp : Activity() {
     fun goHome(targetTab: Int = tab) {
         tab = targetTab
         render { showShell(it) }
+    }
+
+    /**
+     * Replaces the master passphrase (and optionally the key file) for the
+     * active vault.
+     *
+     * Order matters and is the safe one:
+     *  1. seal the vault under the new secret and prove the new bytes open;
+     *  2. write the key file (if one is supplied) before the vault references it;
+     *  3. atomically replace the vault file;
+     *  4. drop every cached unlock path that was tied to the old passphrase:
+     *     the biometric envelope (its keys are stale) and the autofill cache.
+     * A failure at step 1 or 3 leaves the old file untouched.
+     */
+    fun rekeyVault(newPassphrase: CharArray, newKeyFileMaterial: ByteArray?, newKeyFileXml: ByteArray?): Boolean {
+        val current = vault ?: return false
+        val updated = current.copy(modifiedAt = System.currentTimeMillis())
+        val bytes = VaultCodec.seal(updated, newPassphrase, newKeyFileMaterial, Crypto.DEFAULT_ITERATIONS)
+        if (VaultCodec.open(bytes, newPassphrase, newKeyFileMaterial) !is VaultCodec.OpenResult.Success) return false
+        if (newKeyFileXml != null && newKeyFileMaterial != null) {
+            if (!store.saveKeyFile(store.keyFileIdFor(current.id), newKeyFileXml)) return false
+        }
+        return if (store.replaceVaultFile(current.id, bytes)) {
+            // Session keys derived from the old passphrase must not survive a re-key.
+            wipeKeys()
+            session.lock()
+            vault = null
+            stopTicker()
+            render { showLock(it) }
+            true
+        } else {
+            false
+        }
     }
 
     fun toast(message: String) {

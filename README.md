@@ -11,6 +11,9 @@ encrypted notes, developer vault, authenticator, and Backup Doctor.
 * Version: `1.0.0` (versionCode 1)
 * Zero permissions. No account, no subscription, no ads, no analytics, no
   telemetry, no backend. Nothing in this app opens a socket.
+* Master-passphrase re-key (fresh salt, new content key, optional new key file),
+  framework-only AutofillService, biometric convenience unlock, developer keystore
+  inspection, Backup Doctor, import/export — see `docs/ROADMAP.md`.
 
 ## Repository layout
 
@@ -45,7 +48,7 @@ pipeline:
 
 ```bash
 ./scripts/setup-toolchain.sh   # JDK, Kotlin, aapt2, d8, apksigner, android.jar
-./scripts/test-core.sh         # 191 host-side assertions (RFC/NIST vectors, tamper tests)
+./scripts/test-core.sh         # 193 host-side assertions (RFC/NIST vectors, tamper tests)
 ./scripts/build-apk.sh         # -> artifacts/evorez-vault-agent2-debug.apk
 ```
 

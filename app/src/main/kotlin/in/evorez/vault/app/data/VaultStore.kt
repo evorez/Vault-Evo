@@ -170,6 +170,13 @@ class VaultStore(context: Context) {
     }
 
     /**
+     * Atomically replaces an existing vault container (used by a re-key after
+     * the new bytes have already been proven to open).
+     */
+    fun replaceVaultFile(vaultId: String, bytes: ByteArray): Boolean =
+        atomicWrite(vaultFile(vaultId), bytes)
+
+    /**
      * Opens [vaultId] using keys that were derived earlier (biometric
      * convenience unlock).  Everything the container authenticates is still
      * checked: header checksum, header HMAC, GCM tag, payload hash.  A wrong or

@@ -259,6 +259,39 @@ object VaultCodecTests {
             Check.truth(r is VaultCodec.OpenKeysResult.WrongPassphrase, "got $r")
         }
 
+        Check.test("re-keying with a fresh salt invalidates the old passphrase and old keys") {
+            val vault = sampleVault()
+            val oldPass = "old-passphrase-1".toCharArray()
+            val newPass = "new-passphrase-2".toCharArray()
+            val oldSealed = VaultCodec.seal(vault, oldPass, null, ITERATIONS)
+            val oldKeys = (VaultCodec.openWithKeys(oldSealed, oldPass, null) as VaultCodec.OpenKeysResult.Success).keys
+            val newSealed = VaultCodec.seal(vault, newPass, null, ITERATIONS)
+            // New bytes open with the new passphrase only.
+            Check.truth(VaultCodec.open(newSealed, newPass, null) is VaultCodec.OpenResult.Success, "new passphrase opens")
+            Check.truth(VaultCodec.open(newSealed, oldPass, null) is VaultCodec.OpenResult.WrongPassphrase, "old passphrase must fail")
+            // The salt must differ, and the keys derived under the old salt must not open the new container.
+            val newKeys = (VaultCodec.openWithKeys(newSealed, newPass, null) as VaultCodec.OpenKeysResult.Success).keys
+            Check.truth(!oldKeys.salt.contentEquals(newKeys.salt), "re-key must use a fresh salt")
+            Check.truth(
+                VaultCodec.openPayloadWithKeys(newSealed, oldKeys) !is VaultCodec.PayloadResult.Success,
+                "old session keys must not open a re-keyed container"
+            )
+            // The payload itself is unchanged and still readable with the new keys.
+            val payload = VaultCodec.openPayloadWithKeys(newSealed, newKeys)
+            Check.truth(payload is VaultCodec.PayloadResult.Success, "new keys open the re-keyed container")
+        }
+
+        Check.test("re-keying can add a key file and then requires it") {
+            val vault = Vault(name = "WithKey", items = listOf(`in`.evorez.vault.core.model.LoginItem(id = "l", title = "L", password = "p")))
+            val xml = `in`.evorez.vault.core.crypto.KeyFile.generateXmlKeyFile()
+            val material = `in`.evorez.vault.core.crypto.KeyFile.readMaterial(xml)
+            val sealed = VaultCodec.seal(vault, "passphrase-1".toCharArray(), material, ITERATIONS)
+            Check.truth(VaultCodec.open(sealed, "passphrase-1".toCharArray(), material) is VaultCodec.OpenResult.Success, "with key file")
+            Check.truth(VaultCodec.open(sealed, "passphrase-1".toCharArray(), null) is VaultCodec.OpenResult.WrongPassphrase, "without key file fails")
+            val info = VaultCodec.inspectStructure(sealed)
+            Check.truth(info.keyFileUsed, "container advertises key-file use")
+        }
+
         Check.test("non-XML key files are hashed as raw bytes") {
             val raw = "raw-key-material".toByteArray()
             Check.eqHex(Bytes.toHex(raw), KeyFile.readMaterial(raw))

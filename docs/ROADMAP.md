@@ -8,6 +8,7 @@ Legend: ✅ done + verified · 🟡 implemented, verification pending · 🔧 kn
 | Area | Status | Notes |
 |---|---|---|
 | Vault creation, unlock, lock, auto-lock | ✅ | host-tested state machine + on-device UI |
+| Change master passphrase / re-key (+ new key file) | ✅📱 | fresh salt, old keys invalidated, biometric envelope dropped; UI in Settings |
 | Password manager (create/edit/delete/favourite, generator) | ✅ | single-vault CRUD, generator, history |
 | Encrypted notes (kinds, pin, version history, formatting, notebooks) | ✅ | editor in Notes tab, notebook chip filter |
 | Developer vault (projects, secrets, recovery notes, keystore/cert inspection) | ✅ | PEM/DER/PKCS#12/JKS metadata, fingerprints, expiry |
@@ -29,7 +30,7 @@ Legend: ✅ done + verified · 🟡 implemented, verification pending · 🔧 kn
 ## Engineering infrastructure
 
 * `scripts/setup-toolchain.sh` — bootstraps JDK/Kotlin/aapt2/d8/apksigner/android.jar
-* `scripts/test-core.sh` — 191 host assertions
+* `scripts/test-core.sh` — 193 host assertions
 * `scripts/build-apk.sh` — signed debug APK without Gradle
 * `gradlew` + `.github/workflows/android.yml` — ✅ green on GitHub Actions (run 52842361580, `:core:test :app:assembleDebug`)
 
