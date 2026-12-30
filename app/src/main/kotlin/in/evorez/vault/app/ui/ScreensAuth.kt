@@ -224,7 +224,8 @@ fun VaultApp.showLock(frame: FrameLayout) {
         if (pass.isEmpty()) {
             errorView.text = "Enter your passphrase."
         } else {
-            val result = store.load(summary.id, pass.toCharArray(), null)
+            val keyMaterial = if (summary.keyFileRequired) store.keyFileMaterial(store.keyFileIdFor(summary.id)) else null
+            val result = store.load(summary.id, pass.toCharArray(), keyMaterial)
             when (result) {
                 is VaultStore.LoadResult.Opened -> onUnlocked(result.vault, result.keys)
                 is VaultStore.LoadResult.WrongPassphrase -> {
