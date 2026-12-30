@@ -49,6 +49,7 @@ object AndroidCrypto {
     private const val KEY_LAST_VAULT = "last_vault_id"
     private const val KEY_LAST_BACKUP_AT = "last_backup_at"
     private const val KEY_ONBOARDED = "onboarded"
+    private const val KEY_AUTOFILL = "autofill_enabled"
 
     fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -260,6 +261,14 @@ object AndroidCrypto {
     var onboarded: Boolean
         get() = prefsHolder?.getBoolean(KEY_ONBOARDED, false) ?: false
         set(value) { prefsHolder?.edit()?.putBoolean(KEY_ONBOARDED, value)?.apply() }
+
+    /** In-app switch for the AutofillService (the system setting must also allow it). */
+    fun autofillEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_AUTOFILL, true)
+
+    fun setAutofillEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTOFILL, enabled).commit()
+    }
 
     @Volatile
     private var prefsHolder: SharedPreferences? = null

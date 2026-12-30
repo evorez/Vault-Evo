@@ -12,6 +12,7 @@
 | Device layer | Android Keystore (hardware-backed where available) for non-secret preferences and the optional biometric unlock envelope |
 | Screen capture | `FLAG_SECURE` on the Activity |
 | Clipboard | Secrets copied to clipboard are cleared after 30 s |
+| Autofill | Framework `AutofillService`; session-gated, origin-matched, never logs or stores secrets |
 | Backups | `allowBackup=false` + full `data-extraction-rules` exclusion |
 | Audit log | Encrypted inside the vault container, credential-scrubbed |
 
@@ -43,6 +44,28 @@ platform biometric check on an unlocked device can unlock the vault without the
 passphrase — exactly the trade-off the user opts into, comparable to every
 mainstream password manager. The Security tab shows the state and lets the user
 turn it off at any time.
+
+## Autofill exposure rules
+
+The included `EvorezAutofillService` is deliberately conservative:
+
+* It answers a fill request only while **all** of these hold: the in-app autofill
+  switch is on, the app's session signal (a time-bounded flag, cleared on manual
+  lock, auto-lock and backgrounding) says the vault is unlocked, and the app
+  process actually holds the decrypted vault in memory. The service never
+  derives a key and never sees the passphrase. If the process is gone, or the
+  vault was locked, the response is empty and the user opens the app.
+* A login is offered only when the requesting app's package name matches the
+  login's stored package, or the requesting web domain matches one of the
+  login's URLs (normalised; sub-domains match, look-alike suffixes do not). No
+  origin, no match, no offer.
+* Passwords are delivered through `AutofillValue` datasets straight to the
+  target field; they are never logged or written anywhere.
+* Saving credentials typed into other apps is **not** implemented — the app's
+  own editor is the only write path, so no third-party credential is captured.
+
+These rules live in `core/autofill/AutofillPolicy.kt` and are covered by host
+tests, including look-alike-domain rejection.
 
 ## Explicit non-goals / limitations
 

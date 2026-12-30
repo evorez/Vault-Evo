@@ -34,5 +34,23 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+          Framework AutofillService: no permission, no AndroidX dependency.
+          It only answers fill requests while the app process holds a recently
+          unlocked vault in memory (see security/DeviceSession.kt).
+        -->
+        <service
+            android:name="in.evorez.vault.app.autofill.EvorezAutofillService"
+            android:exported="true"
+            android:label="Evorez Vault"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.autofill.AutofillService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.autofill"
+                android:resource="@xml/autofill_service" />
+        </service>
     </application>
 </manifest>

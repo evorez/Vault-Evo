@@ -21,6 +21,7 @@ object AllTests {
         VaultOpsTests.register()
         CertificateTests.register()
         BiometricEnvelopeTests.register()
+        AutofillPolicyTests.register()
 
         val ok = Check.runAll()
         if (!ok) kotlin.system.exitProcess(1)

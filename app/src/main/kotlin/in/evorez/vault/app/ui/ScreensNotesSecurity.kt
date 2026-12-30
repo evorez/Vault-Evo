@@ -174,6 +174,44 @@ fun VaultApp.renderSecurityTab(frame: FrameLayout) {
     }))
     col.addView(spacer(14f))
 
+    // Autofill
+    val autofillOn = AndroidCrypto.autofillEnabled(app)
+    col.addView(card(LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(Text.label(app, "Autofill"))
+        addView(spacer(8f))
+        addView(Text.title(app, if (autofillOn) "In-app autofill switch: on" else "In-app autofill switch: off", 16f))
+        addView(spacer(6f))
+        addView(Text.body(
+            app,
+            "Evorez Vault can fill logins in other apps and browsers you allow it in. " +
+                "It only offers a login while this vault is unlocked in the app, and only " +
+                "when the site or app matches the login's saved URL or package name. " +
+                "Passwords go straight to the system autofill framework and are never logged or stored. " +
+                "Pick Evorez Vault in Android Settings > System > Languages & input > Autofill service to enable it system-wide.",
+            12.5f,
+            Ui.Colors.textSecondary
+        ))
+        addView(spacer(10f))
+        addView(secondaryButton(if (autofillOn) "Turn autofill off" else "Turn autofill on") {
+            AndroidCrypto.setAutofillEnabled(app, !autofillOn)
+            if (autofillOn) {
+                `in`.evorez.vault.app.autofill.AutofillSessionCache.clear()
+            }
+            toast(if (autofillOn) "Autofill turned off" else "Autofill turned on")
+            rerender()
+        }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
+        addView(spacer(8f))
+        addView(secondaryButton("Open Android autofill settings") {
+            try {
+                startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE))
+            } catch (t: Throwable) {
+                toast("Open Settings > System > Languages & input > Autofill service")
+            }
+        }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
+    }))
+    col.addView(spacer(14f))
+
     // Biometric convenience unlock
     val bioEnrolled = BiometricGate.canUnlock(this, vault.id)
     val bioGloballyOn = AndroidCrypto.isBiometricUnlockEnabled(app)

@@ -28,6 +28,7 @@ core/       pure Kotlin/JVM security core (no Android dependency)
   cert/     PEM / DER / PKCS#12 / JKS inspection (fingerprints, expiry)
   ops/      folder & notebook trees, bulk move/favourite/archive/trash/tag
   session/  + BiometricEnvelope: vault-bound codec for the wrapped unlock keys
+  autofill/ AutofillPolicy: when a login may be offered to the system autofiller
 app/        Android layer (one Activity, framework views, Keystore)
 scripts/    setup-toolchain.sh, test-core.sh, build-apk.sh
 docs/       ARCHITECTURE.md, SECURITY.md, ROADMAP.md, LICENSES.md
@@ -44,7 +45,7 @@ pipeline:
 
 ```bash
 ./scripts/setup-toolchain.sh   # JDK, Kotlin, aapt2, d8, apksigner, android.jar
-./scripts/test-core.sh         # 185 host-side assertions (RFC/NIST vectors, tamper tests)
+./scripts/test-core.sh         # 191 host-side assertions (RFC/NIST vectors, tamper tests)
 ./scripts/build-apk.sh         # -> artifacts/evorez-vault-agent2-debug.apk
 ```
 
@@ -84,6 +85,11 @@ Biometric convenience unlock **is** wired: enable it from Security after a
 passphrase unlock, and the lock screen offers *Unlock with biometrics*. The
 derived session keys are wrapped by an auth-required Android Keystore key; the
 passphrase is never stored. See `docs/SECURITY.md`.
+
+A framework-only **AutofillService** is included (no AndroidX, no Play services,
+still zero permissions): after selecting *Evorez Vault* in Android's autofill
+settings, matching logins are offered in other apps/browsers only while the vault
+is unlocked in the app. The in-app switch is in the Security tab.
 
 Developer-vault keystores *are* inspected now: PEM/DER/PKCS#12/JKS metadata
 (CN, issuer, validity, SHA-256/SHA-1 fingerprints) is parsed in `core/cert` and

@@ -19,7 +19,8 @@ Legend: ✅ done + verified · 🟡 implemented, verification pending · 🔧 kn
 | Multiple vaults | 🟡 | multiple files supported; UI lists them on lock screen |
 | Bulk operations (select, move, fav, pin, archive, trash, tag, duplicate, delete) | ✅ | Vault tab "Select / bulk" |
 | KDBX 4 read-only import | ⛔ | needs Argon2 + Twofish + ChaCha20; no vetted impl reachable, see FORMAT.md |
-| AutofillService / Credential Manager / passkeys | ⬜ | requires platform APIs; see below |
+| AutofillService | 🟡📱 | framework-only service, session-gated, origin-matched; needs on-device verification |
+| Credential Manager / Digital Asset Links passkeys | ⬜ | needs Play services `androidx.credentials`; not resolvable here. Passkey items are stored in the model for future wiring |
 | Google Drive encrypted backup | ⬜ | needs OAuth + INTERNET permission; deliberately absent |
 | Breach checks (k-anonymity) | ⬜ | optional, off by default |
 | Biometric unlock UI | 🟡📱 | Security toggle + lock-screen prompt wired via auth-required Keystore key; host-tested envelope codec; device verification pending |
@@ -28,13 +29,13 @@ Legend: ✅ done + verified · 🟡 implemented, verification pending · 🔧 kn
 ## Engineering infrastructure
 
 * `scripts/setup-toolchain.sh` — bootstraps JDK/Kotlin/aapt2/d8/apksigner/android.jar
-* `scripts/test-core.sh` — 185 host assertions
+* `scripts/test-core.sh` — 191 host assertions
 * `scripts/build-apk.sh` — signed debug APK without Gradle
 * `gradlew` + `.github/workflows/android.yml` — ✅ green on GitHub Actions (run 52842361580, `:core:test :app:assembleDebug`)
 
 ## Known gaps before release
 
-1. AutofillService and Credential Manager require the AndroidX/Play services
+1. Credential Manager / passkey provider requires AndroidX + Play services
    libraries, which cannot be resolved in this sandbox.
 2. QR scanning is not wired yet; biometric unlock needs on-device verification.
 3. Google Drive backup needs an OAuth client and network permission.

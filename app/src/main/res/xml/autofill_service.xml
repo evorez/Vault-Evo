@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Metadata for EvorezAutofillService: no compatibility settings; the service
+     decides availability itself from the in-app session signal. -->
+<autofill-service xmlns:android="http://schemas.android.com/apk/res/android" />

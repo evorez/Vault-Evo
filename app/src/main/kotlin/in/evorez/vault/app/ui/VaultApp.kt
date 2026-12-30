@@ -19,6 +19,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import `in`.evorez.vault.app.security.AndroidCrypto
+import `in`.evorez.vault.app.security.DeviceSession
 import `in`.evorez.vault.core.audit.AuditLog
 import `in`.evorez.vault.core.format.VaultCodec
 import `in`.evorez.vault.core.model.Vault
@@ -201,6 +202,10 @@ open class VaultApp : Activity() {
         AndroidCrypto.lastVaultId = vault.id
         audit = AuditLog.record(audit, AuditLog.Event.VAULT_OPENED, vault.name)
         persistAudit()
+        // Publish the "unlocked" signal for the AutofillService. This is only a
+        // time-bounded flag plus an in-memory vault reference; see DeviceSession.
+        DeviceSession.publishUnlocked(this, vault.id, AndroidCrypto.isHardwareBacked())
+        `in`.evorez.vault.app.autofill.AutofillSessionCache.publish(vault.id, vault)
         startTicker()
         render { showShell(it) }
     }
@@ -221,6 +226,9 @@ open class VaultApp : Activity() {
         keys = null
         audit = emptyList()
         onTick = null
+        // Any lock path (manual, auto-lock, background) closes autofill too.
+        DeviceSession.clear(this)
+        `in`.evorez.vault.app.autofill.AutofillSessionCache.clear()
     }
 
     /**
@@ -233,13 +241,17 @@ open class VaultApp : Activity() {
         val k = keys ?: return false
         val updated = current.copy(modifiedAt = System.currentTimeMillis())
         val ok = store.saveWithKeys(updated, k)
-        if (ok) vault = updated
+        if (ok) {
+            vault = updated
+            `in`.evorez.vault.app.autofill.AutofillSessionCache.refresh(updated)
+        }
         return ok
     }
 
     fun edit(block: (Vault) -> Vault): Boolean {
         val current = vault ?: return false
         vault = block(current).copy(modifiedAt = System.currentTimeMillis())
+        `in`.evorez.vault.app.autofill.AutofillSessionCache.refresh(vault!!)
         return saveVault()
     }
 
