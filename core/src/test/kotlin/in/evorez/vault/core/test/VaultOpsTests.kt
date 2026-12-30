@@ -104,8 +104,11 @@ object VaultOpsTests {
         }
 
         Check.test("bulk move rejects an unknown folder or notebook") {
-            Check.eq(vault().items, VaultOps.moveToFolder(vault(), setOf("a"), "missing").items)
-            val nb = (VaultOps.createNotebook(vault(), "NB") as VaultOps.FolderResult.Ok).vault
+            // Hold one instance: two freshly-built vaults can differ by a
+            // millisecond in their `modifiedAt` timestamps.
+            val base = vault()
+            Check.eq(base.items, VaultOps.moveToFolder(base, setOf("a"), "missing").items)
+            val nb = (VaultOps.createNotebook(base, "NB") as VaultOps.FolderResult.Ok).vault
             val moved = VaultOps.moveToNotebook(nb, setOf("n"), nb.notebooks.first().id)
             Check.eq(nb.notebooks.first().id, (moved.find("n") as NoteItem).notebookId)
             Check.eq(nb.items, VaultOps.moveToNotebook(nb, setOf("n"), "missing").items)
