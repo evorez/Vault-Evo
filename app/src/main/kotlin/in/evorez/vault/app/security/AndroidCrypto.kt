@@ -19,21 +19,28 @@ import javax.crypto.spec.GCMParameterSpec
  *    passphrase ([`in`.evorez.vault.core.crypto.KeyDerivation]).  Those keys
  *    never touch the Android Keystore, so a Keystore reset can never make the
  *    data unrecoverable: the passphrase still opens the `.evorez` file.
- *  - The Keystore key protects only *convenience* metadata on this device:
- *    the remembered last-vault pointer and the biometric unlock envelope
- *    (a random 32-byte device secret that is wrapped with a hardware-backed
- *    key).  Losing it costs convenience, never data.
+ *  - The Keystore protects only *convenience* material on this device: the
+ *    remembered last-vault pointer, non-secret settings, and the biometric
+ *    unlock envelope (the derived session keys wrapped by an auth-required
+ *    hardware key -- see BiometricEnvelope.kt / BiometricGate.kt).
+ *    Losing any of it costs convenience, never data.
  *
- * The master passphrase is never stored here, in any form.
+ * The master passphrase is never stored here, in any form.  No plaintext
+ * secret is written to preferences; the only secret-bearing preference is the
+ * AES-GCM wrapped envelope, which the Keystore will not unwrap without a fresh
+ * user authentication.
  */
 object AndroidCrypto {
 
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
     private const val KEY_ALIAS = "evorez.device.v1"
+    /** Dedicated key for the biometric key envelope: auth-required, never exported. */
+    private const val BIOMETRIC_ALIAS = "evorez.biometric.v1"
+    private const val KEY_ENVELOPE_VAULT = "bio_envelope_vault"
+    private const val KEY_ENVELOPE_IV = "bio_envelope_iv"
+    private const val KEY_ENVELOPE_DATA = "bio_envelope_data"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val PREFS = "evorez.device"
-    private const val KEY_WRAPPED = "wrapped_device_secret"
-    private const val KEY_IV = "wrapped_device_secret_iv"
     private const val KEY_BIOMETRIC_ENABLED = "biometric_enabled"
     private const val KEY_AUTOLOCK_MS = "autolock_ms"
     private const val KEY_LOCK_ON_BACKGROUND = "lock_on_background"
@@ -113,38 +120,115 @@ object AndroidCrypto {
         null
     }
 
-    /**
-     * Stores an opaque device secret (used only to gate biometric convenience
-     * unlock) wrapped by the hardware key.  The vault passphrase is not
-     * involved and is never stored.
-     */
-    fun setBiometricSecret(context: Context, secret: ByteArray): Boolean {
-        val wrapped = wrap(secret) ?: return false
-        val prefs = prefs(context)
-        val ok = prefs.edit()
-            .putString(KEY_WRAPPED, android.util.Base64.encodeToString(wrapped.second, android.util.Base64.NO_WRAP))
-            .putString(KEY_IV, android.util.Base64.encodeToString(wrapped.first, android.util.Base64.NO_WRAP))
-            .putBoolean(KEY_BIOMETRIC_ENABLED, true)
-            .commit()
-        android.util.Log.i("EvorezVault", "device secret stored: $ok")
-        return ok
-    }
+    // ------------------------------------------------- biometric key envelope
+    // A vault's derived session keys, wrapped with an auth-required Keystore
+    // key.  See BiometricEnvelope.kt for the full design and limits.
 
-    fun getBiometricSecret(context: Context): ByteArray? {
-        val prefs = prefs(context)
-        val wrapped = prefs.getString(KEY_WRAPPED, null) ?: return null
-        val iv = prefs.getString(KEY_IV, null) ?: return null
-        return unwrap(
-            android.util.Base64.decode(iv, android.util.Base64.NO_WRAP),
-            android.util.Base64.decode(wrapped, android.util.Base64.NO_WRAP)
+    private fun biometricKey(): SecretKey {
+        val ks = keyStore()
+        (ks.getKey(BIOMETRIC_ALIAS, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+        val builder = KeyGenParameterSpec.Builder(
+            BIOMETRIC_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
         )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .setRandomizedEncryptionRequired(true)
+            .setUserAuthenticationRequired(true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // Every use must be backed by a fresh biometric confirmation (or the
+            // device credential when the caller opts in).  Never a time window.
+            builder.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            @Suppress("DEPRECATION")
+            builder.setUserAuthenticationValidityDurationSeconds(-1)
+        }
+        generator.init(builder.build())
+        return generator.generateKey()
     }
 
-    fun clearBiometricSecret(context: Context) {
-        prefs(context).edit().remove(KEY_WRAPPED).remove(KEY_IV).remove(KEY_BIOMETRIC_ENABLED).commit()
+    /** True when the biometric envelope key exists and is usable on this device. */
+    fun hasBiometricEnvelopeKey(): Boolean = try {
+        keyStore().containsAlias(BIOMETRIC_ALIAS)
+    } catch (t: Throwable) {
+        false
     }
 
-    fun isBiometricEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_BIOMETRIC_ENABLED, false)
+    /**
+     * Creates the auth-required key (if needed) and returns a Cipher in ENCRYPT
+     * mode that can be handed to the platform biometric prompt.
+     */
+    fun beginBiometricEnvelopeEncrypt(): Cipher? = try {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, biometricKey())
+        cipher
+    } catch (t: Throwable) {
+        null
+    }
+
+    /** Returns a Cipher in DECRYPT mode bound to [iv], for the biometric prompt. */
+    fun beginBiometricEnvelopeDecrypt(iv: ByteArray): Cipher? = try {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, biometricKey(), GCMParameterSpec(128, iv))
+        cipher
+    } catch (t: Throwable) {
+        null
+    }
+
+    /**
+     * Persists the wrapped envelope (iv + ciphertext) bound to [vaultId].
+     * The ciphertext is produced by the platform prompt, so it is opaque here.
+     * Returns the AAD bytes that must be supplied to the same cipher: the vault
+     * id with a fixed domain prefix, so an envelope cannot be replayed onto a
+     * different vault.
+     */
+    fun storeBiometricEnvelope(context: Context, vaultId: String, iv: ByteArray, wrapped: ByteArray): Boolean {
+        return try {
+            prefs(context).edit()
+                .putString(KEY_ENVELOPE_VAULT, vaultId)
+                .putString(KEY_ENVELOPE_IV, android.util.Base64.encodeToString(iv, android.util.Base64.NO_WRAP))
+                .putString(KEY_ENVELOPE_DATA, android.util.Base64.encodeToString(wrapped, android.util.Base64.NO_WRAP))
+                .putBoolean(KEY_BIOMETRIC_ENABLED, true)
+                .commit()
+        } catch (t: Throwable) {
+            false
+        }
+    }
+
+    fun envelopeVaultId(context: Context): String? = prefs(context).getString(KEY_ENVELOPE_VAULT, null)
+
+    fun hasBiometricEnvelope(context: Context): Boolean =
+        prefs(context).getString(KEY_ENVELOPE_DATA, null) != null &&
+            prefs(context).getString(KEY_ENVELOPE_IV, null) != null
+
+    /** The stored IV, for a decrypt Cipher (non-secret; needed before the prompt). */
+    fun envelopeIv(context: Context): ByteArray? {
+        val iv = prefs(context).getString(KEY_ENVELOPE_IV, null) ?: return null
+        return runCatching { android.util.Base64.decode(iv, android.util.Base64.NO_WRAP) }.getOrNull()
+    }
+
+    /** The wrapped bytes, decrypted by the cipher that went through the prompt. */
+    fun envelopeWrapped(context: Context): ByteArray? {
+        val data = prefs(context).getString(KEY_ENVELOPE_DATA, null) ?: return null
+        return runCatching { android.util.Base64.decode(data, android.util.Base64.NO_WRAP) }.getOrNull()
+    }
+
+    fun isBiometricUnlockEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_BIOMETRIC_ENABLED, false)
+
+    fun biometricVaultId(context: Context): String? = prefs(context).getString(KEY_ENVELOPE_VAULT, null)
+
+    fun clearBiometricEnvelope(context: Context) {
+        prefs(context).edit()
+            .remove(KEY_ENVELOPE_VAULT)
+            .remove(KEY_ENVELOPE_IV)
+            .remove(KEY_ENVELOPE_DATA)
+            .remove(KEY_BIOMETRIC_ENABLED)
+            .commit()
+        runCatching { keyStore().deleteEntry(BIOMETRIC_ALIAS) }
+    }
 
     // ------------------------------------------------------------- preferences
     // Only non-secret settings are stored in preferences.

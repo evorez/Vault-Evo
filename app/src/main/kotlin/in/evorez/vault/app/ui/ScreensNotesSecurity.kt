@@ -8,6 +8,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import `in`.evorez.vault.app.security.AndroidCrypto
+import `in`.evorez.vault.core.audit.AuditLog
+import `in`.evorez.vault.app.security.BiometricGate
 import `in`.evorez.vault.core.audit.PasswordHealth
 import `in`.evorez.vault.core.auth.Otp
 import `in`.evorez.vault.core.model.LoginItem
@@ -169,6 +171,68 @@ fun VaultApp.renderSecurityTab(frame: FrameLayout) {
         addView(secondaryButton("Open Backup Doctor") { render { showBackupDoctor(it) } }.also {
             it.layoutParams = LinearLayout.LayoutParams(-1, -2)
         })
+    }))
+    col.addView(spacer(14f))
+
+    // Biometric convenience unlock
+    val bioEnrolled = BiometricGate.canUnlock(this, vault.id)
+    val bioGloballyOn = AndroidCrypto.isBiometricUnlockEnabled(app)
+    val bioVaultId = AndroidCrypto.biometricVaultId(app)
+    col.addView(card(LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(Text.label(app, "Biometric unlock"))
+        addView(spacer(8f))
+        addView(Text.title(
+            app,
+            if (bioEnrolled) "Enabled for this vault" else "Not enabled for this vault",
+            16f
+        ))
+        addView(spacer(6f))
+        addView(Text.body(
+            app,
+            "Biometric unlock keeps a copy of this vault's derived unlock key wrapped by an " +
+                "Android Keystore key that needs a fresh biometric confirmation. " +
+                "The passphrase still opens the vault and is never stored. " +
+                "Deleting the envelope, changing biometric enrolment or resetting the Keystore " +
+                "only means you type your passphrase again.",
+            12.5f,
+            Ui.Colors.textSecondary
+        ))
+        if (bioGloballyOn && bioVaultId != null && bioVaultId != vault.id) {
+            addView(spacer(6f))
+            addView(Text.body(app, "Enabled for another vault on this device.", 12f, Ui.Colors.warning))
+        }
+        addView(spacer(10f))
+        addView(secondaryButton(if (bioEnrolled) "Re-enable / replace" else "Enable biometric unlock") {
+            val currentKeys = sessionKeys
+            if (currentKeys == null) {
+                toast("Unlock the vault first")
+            } else {
+                BiometricGate.enrol(
+                    activity = app,
+                    vaultId = vault.id,
+                    keys = currentKeys,
+                    onDone = { ok, reason ->
+                        if (ok) {
+                            toast("Biometric unlock enabled")
+                            record(AuditLog.Event.VAULT_OPENED, "biometric unlock enabled")
+                            rerender()
+                        } else {
+                            toast(reason ?: "Biometric unlock was not enabled")
+                        }
+                    }
+                )
+            }
+        }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
+        if (bioEnrolled || bioGloballyOn) {
+            addView(spacer(8f))
+            addView(secondaryButton("Disable biometric unlock") {
+                AndroidCrypto.clearBiometricEnvelope(app)
+                record(AuditLog.Event.VAULT_LOCKED, "biometric unlock disabled")
+                toast("Biometric unlock disabled")
+                rerender()
+            }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
+        }
     }))
     col.addView(spacer(14f))
 

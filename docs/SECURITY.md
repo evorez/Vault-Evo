@@ -9,11 +9,40 @@
 | Confidentiality | AES-256-GCM (platform provider) |
 | Integrity | GCM tag + header HMAC-SHA-256 + payload SHA-256 |
 | Header authenticity | MAC key derived from the passphrase |
-| Device layer | Android Keystore (hardware-backed where available) for non-secret preferences and an optional biometric envelope |
+| Device layer | Android Keystore (hardware-backed where available) for non-secret preferences and the optional biometric unlock envelope |
 | Screen capture | `FLAG_SECURE` on the Activity |
 | Clipboard | Secrets copied to clipboard are cleared after 30 s |
 | Backups | `allowBackup=false` + full `data-extraction-rules` exclusion |
 | Audit log | Encrypted inside the vault container, credential-scrubbed |
+
+## Biometric unlock
+
+Opt-in convenience feature. After a normal passphrase unlock the user may enable
+it for that vault; the app then stores the vault's *already-derived* session keys
+(salt, iteration count, key-file flag, enc key, mac key) wrapped with an
+AES-256-GCM Android Keystore key created with `setUserAuthenticationRequired(true)`
+and per-use authentication. The wrapped blob lives in app-private preferences,
+is bound to the vault id via GCM AAD, and is only unwrapped after the system
+`BiometricPrompt` succeeds with a `CryptoObject`.
+
+Properties that matter:
+
+* The master passphrase is **never** stored, in any form. The vault container
+  format and PBKDF2 derivation are unchanged.
+* The envelope is a cache, not an authority: the released keys are handed to the
+  normal container open path, which re-checks the header HMAC, GCM tag and
+  payload hash. A stale envelope (e.g. after a passphrase change) fails closed
+  and the app drops it and asks for the passphrase.
+* Deleting the envelope, a Keystore reset or a change of biometric enrolment
+  costs convenience only — the passphrase still opens the `.evorez` file.
+* Disabling biometric unlock removes the wrapped blob and deletes the Keystore
+  key entry.
+
+Residual risk: the envelope means a device-local attacker who can satisfy the
+platform biometric check on an unlocked device can unlock the vault without the
+passphrase — exactly the trade-off the user opts into, comparable to every
+mainstream password manager. The Security tab shows the state and lets the user
+turn it off at any time.
 
 ## Explicit non-goals / limitations
 
@@ -21,6 +50,11 @@
   standard from the platform provider.
 * The Agent 2 build has **no network permission** and no Google Drive client, so
   the optional Drive backup is not present.
+* KDBX 4 (KeePassXC/KeePassDX) import is not implemented: it needs Argon2, Twofish
+  and ChaCha20, none of which ship with the Android platform provider or are
+  reachable as vetted libraries in this build environment. Writing them from
+  scratch was judged worse than documenting the gap. CSV/JSON import covers
+  KeePass 1.x CSV exports and KeePassXC CSV exports.
 * No hidden password reset exists. A lost passphrase means unrecoverable data —
   this is a deliberate property, documented in the onboarding copy.
 * Passphrase strength is the user's responsibility; the app enforces a minimum

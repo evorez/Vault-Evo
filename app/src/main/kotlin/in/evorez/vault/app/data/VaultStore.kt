@@ -169,6 +169,33 @@ class VaultStore(context: Context) {
         }
     }
 
+    /**
+     * Opens [vaultId] using keys that were derived earlier (biometric
+     * convenience unlock).  Everything the container authenticates is still
+     * checked: header checksum, header HMAC, GCM tag, payload hash.  A wrong or
+     * stale key simply returns [LoadResult.WrongPassphrase]; nothing is written.
+     */
+    fun loadWithKeys(vaultId: String, keys: VaultCodec.SessionKeys): LoadResult {
+        val f = vaultFile(vaultId)
+        if (!f.exists()) return LoadResult.NotFound
+        val bytes = runCatching { f.readBytes() }.getOrNull() ?: return LoadResult.Corrupt("vault file is unreadable")
+        val result = VaultCodec.openPayloadWithKeys(bytes, keys)
+        return when (result) {
+            is VaultCodec.PayloadResult.Success -> {
+                try {
+                    val vault = `in`.evorez.vault.core.model.ModelSerializer.vaultFromJson(String(result.payload, Charsets.UTF_8))
+                    LoadResult.Opened(vault, keys)
+                } catch (t: Throwable) {
+                    keys.wipe()
+                    LoadResult.Corrupt("payload is not valid vault JSON")
+                }
+            }
+            is VaultCodec.PayloadResult.WrongPassphrase -> LoadResult.WrongPassphrase(result.detail)
+            is VaultCodec.PayloadResult.Corrupt -> LoadResult.Corrupt(result.detail)
+            is VaultCodec.PayloadResult.Unsupported -> LoadResult.Corrupt(result.detail)
+        }
+    }
+
     fun delete(vaultId: String): Boolean {
         secureDelete(vaultFile(vaultId))
         return !vaultFile(vaultId).exists()

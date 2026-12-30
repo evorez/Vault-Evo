@@ -42,6 +42,10 @@ open class VaultApp : Activity() {
     /** Session keys for the unlocked vault; wiped on lock. */
     private var keys: VaultCodec.SessionKeys? = null
 
+    /** The live derived keys for the unlocked session (needed for e.g. biometric enrolment). */
+    val sessionKeys: VaultCodec.SessionKeys?
+        get() = keys
+
     /** In-memory audit trail for the current session. */
     var audit: List<AuditLog.Entry> = emptyList()
 
@@ -167,6 +171,26 @@ open class VaultApp : Activity() {
     }
 
     // -------------------------------------------------------------- sessions
+
+    /**
+     * Unlocks the vault from an already-derived key envelope (biometric
+     * convenience path).  The container is re-opened and fully verified with
+     * those keys -- if the payload tag does not check out nothing is unlocked.
+     */
+    fun onUnlockedWithKeys(vaultId: String, keys: VaultCodec.SessionKeys): Boolean {
+        val result = store.loadWithKeys(vaultId, keys)
+        return if (result is `in`.evorez.vault.app.data.VaultStore.LoadResult.Opened) {
+            // Safety net: never keep an envelope for a different vault.
+            if (AndroidCrypto.biometricVaultId(this) != vaultId) {
+                AndroidCrypto.clearBiometricEnvelope(this)
+            }
+            onUnlocked(result.vault, result.keys)
+            true
+        } else {
+            keys.wipe()
+            false
+        }
+    }
 
     fun onUnlocked(vault: Vault, keys: VaultCodec.SessionKeys) {
         this.vault = vault

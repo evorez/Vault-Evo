@@ -22,6 +22,7 @@ class SelfCheckTest {
         SessionTests.register()
         VaultOpsTests.register()
         CertificateTests.register()
+        BiometricEnvelopeTests.register()
         assertTrue("one or more core checks failed", Check.runAll())
     }
 }

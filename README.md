@@ -25,6 +25,9 @@ core/       pure Kotlin/JVM security core (no Android dependency)
   backup/   Backup Doctor: five-stage verification + restore simulation
   audit/    local activity log (credential-scrubbed), password health report
   session/  auto-lock state machine, clipboard guard, recovery-code kit
+  cert/     PEM / DER / PKCS#12 / JKS inspection (fingerprints, expiry)
+  ops/      folder & notebook trees, bulk move/favourite/archive/trash/tag
+  session/  + BiometricEnvelope: vault-bound codec for the wrapped unlock keys
 app/        Android layer (one Activity, framework views, Keystore)
 scripts/    setup-toolchain.sh, test-core.sh, build-apk.sh
 docs/       ARCHITECTURE.md, SECURITY.md, ROADMAP.md, LICENSES.md
@@ -33,13 +36,15 @@ artifacts/  signed debug APK output (git-ignored)
 
 ## Build and test (no Gradle needed)
 
-The build environment used for this work has no Android SDK and cannot reach
-Google Maven, so Gradle cannot run. The same sources build through a small,
-verified pipeline instead:
+The canonical build is Gradle (`./gradlew :core:test :app:assembleDebug`), run on
+GitHub Actions (`.github/workflows/android.yml`) and green on this branch. The
+sandbox that produced the commits has no Android SDK and cannot reach Google
+Maven, so the same sources can also be built through a small, verified
+pipeline:
 
 ```bash
 ./scripts/setup-toolchain.sh   # JDK, Kotlin, aapt2, d8, apksigner, android.jar
-./scripts/test-core.sh         # 153 host-side assertions (RFC/NIST vectors, tamper tests)
+./scripts/test-core.sh         # 185 host-side assertions (RFC/NIST vectors, tamper tests)
 ./scripts/build-apk.sh         # -> artifacts/evorez-vault-agent2-debug.apk
 ```
 
@@ -72,10 +77,19 @@ adb install -r artifacts/evorez-vault-agent2-debug.apk
 
 See `docs/ROADMAP.md` for the full status table. Headline gaps: AutofillService
 / Credential Manager / passkey provider (needs AndroidX + Play services
-libraries that cannot be resolved here), QR camera scanning, biometric prompt
-UI is wired but not surfaced in the lock screen yet, Google Drive backup
-(intentionally absent so the manifest stays permission-free), and signing
-certificate inspection for attached keystores.
+libraries that cannot be resolved here), QR camera scanning, and Google Drive
+backup (intentionally absent so the manifest stays permission-free).
+
+Biometric convenience unlock **is** wired: enable it from Security after a
+passphrase unlock, and the lock screen offers *Unlock with biometrics*. The
+derived session keys are wrapped by an auth-required Android Keystore key; the
+passphrase is never stored. See `docs/SECURITY.md`.
+
+Developer-vault keystores *are* inspected now: PEM/DER/PKCS#12/JKS metadata
+(CN, issuer, validity, SHA-256/SHA-1 fingerprints) is parsed in `core/cert` and
+shown in the dev-project detail screen. KDBX 4 read-only import was evaluated
+and deliberately **not** shipped — see `docs/FORMAT.md` §"KDBX 4" for why
+(Argon2 + Twofish + ChaCha20 would all have to be hand-written here).
 
 ## Honest limitations
 

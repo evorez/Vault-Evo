@@ -12,6 +12,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import `in`.evorez.vault.app.data.VaultStore
 import `in`.evorez.vault.app.security.AndroidCrypto
+import `in`.evorez.vault.app.security.BiometricGate
 import `in`.evorez.vault.core.audit.AuditLog
 import `in`.evorez.vault.core.crypto.Crypto
 import `in`.evorez.vault.core.crypto.KeyFile
@@ -239,7 +240,32 @@ fun VaultApp.showLock(frame: FrameLayout) {
         }
     }
     col.addView(primaryButton("Unlock") { unlock() }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
-    col.addView(spacer(20f))
+    col.addView(spacer(10f))
+
+    if (BiometricGate.canUnlock(this, summary.id)) {
+        col.addView(secondaryButton("Unlock with biometrics") {
+            BiometricGate.unlock(
+                activity = app,
+                vaultId = summary.id,
+                onKeys = { bioKeys ->
+                    val opened = onUnlockedWithKeys(summary.id, bioKeys)
+                    if (!opened) {
+                        // The released keys no longer open this vault (stale
+                        // envelope after a passphrase change, for instance).
+                        // Drop the envelope and fall back to the passphrase.
+                        AndroidCrypto.clearBiometricEnvelope(app)
+                        toast("Biometric unlock could not verify this vault. Use your passphrase.")
+                        rerender()
+                    }
+                },
+                onFailed = { reason ->
+                    toast(reason)
+                }
+            )
+        }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
+        col.addView(spacer(10f))
+    }
+    col.addView(spacer(10f))
 
     if (summaries.size > 1) {
         col.addView(Text.label(this, "Other vaults on this device"))

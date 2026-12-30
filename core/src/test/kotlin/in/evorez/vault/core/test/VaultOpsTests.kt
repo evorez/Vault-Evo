@@ -145,9 +145,16 @@ object VaultOpsTests {
         }
 
         Check.test("bulk operations on an empty selection are a no-op") {
-            val same = VaultOps.moveToFolder(vault(), emptySet(), "f1")
-            Check.eq(vault().items, same.items)
-            Check.eq(vault().folders, VaultOps.setFavorite(vault(), emptySet(), true).folders)
+            // One instance: two separately built vaults can differ by a
+            // millisecond in their timestamps.
+            val base = vault()
+            val moved = VaultOps.moveToFolder(base, emptySet(), "f1")
+            Check.eq(base.items, moved.items)
+            Check.eq(base.items, moved.items)
+            Check.truth(moved === base, "an empty selection must return the same instance untouched")
+            Check.eq(base.folders, VaultOps.setFavorite(base, emptySet(), true).folders)
+            Check.truth(VaultOps.setArchived(base, emptySet(), true) === base, "archive no-op returns same instance")
+            Check.truth(VaultOps.setPinned(base, emptySet(), true) === base, "pin no-op returns same instance")
         }
     }
 }
