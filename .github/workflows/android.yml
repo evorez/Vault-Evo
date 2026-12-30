@@ -55,7 +55,7 @@ jobs:
         if: failure()
         run: |
           echo "::error title=Core tests failed::see annotations"
-          grep -E "FAILED|error:|Exception|Caused by|What went wrong|> " core-test.log | head -60 | while IFS= read -r line; do
+          grep -E "^e: |^w: .*error|error:|Unresolved|FAILED|Exception|Caused by|What went wrong|expecting|expected|Cannot|not found|type mismatch" core-test.log | head -80 | while IFS= read -r line; do
             line="${line//'%'/'%25'}"; line="${line//$'\r'/'%0D'}"; line="${line//$'\n'/'%0A'}"
             echo "::error title=core-test::$line"
           done
@@ -72,7 +72,7 @@ jobs:
       - name: Surface APK failure details
         if: failure() && steps.apk.outcome == 'failure'
         run: |
-          grep -E "FAILED|error:|e: |Exception|Caused by|What went wrong|> " apk-build.log | head -80 | while IFS= read -r line; do
+          grep -E "^e: |error:|Unresolved|FAILED|Exception|Caused by|What went wrong|expecting|expected|Cannot|not found|type mismatch" apk-build.log | head -120 | while IFS= read -r line; do
             line="${line//'%'/'%25'}"; line="${line//$'\r'/'%0D'}"; line="${line//$'\n'/'%0A'}"
             echo "::error title=apk-build::$line"
           done
