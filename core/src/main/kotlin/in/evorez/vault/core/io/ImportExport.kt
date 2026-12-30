@@ -310,7 +310,11 @@ object ImportExport {
         val unsupported = ArrayList<String>()
         var skipped = 0
         for ((i, e) in entries.withIndex()) {
-            val o = e as? Map<String, Any?> ?: run { skipped++; continue }
+            val o = e as? Map<String, Any?>
+            if (o == null) {
+                skipped++
+                continue
+            }
             val type = o.str("type") ?: "totp"
             if (type != "totp" && type != "hotp" && type != "steam") {
                 unsupported += "Aegis entry '${o.str("name") ?: i}' uses unsupported type '$type'"
