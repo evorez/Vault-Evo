@@ -46,7 +46,10 @@ jobs:
 
       - name: Host-side core tests
         id: core
-        run: ./gradlew :core:test --no-daemon --console=plain --stacktrace 2>&1 | tee core-test.log
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :core:test --no-daemon --console=plain --stacktrace 2>&1 | tee core-test.log
 
       - name: Surface failure details
         if: failure()
@@ -60,7 +63,11 @@ jobs:
       - name: Build debug APK
         id: apk
         if: success()
-        run: ./gradlew :app:assembleDebug --no-daemon --console=plain --stacktrace 2>&1 | tee apk-build.log
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebug --no-daemon --console=plain --stacktrace 2>&1 | tee apk-build.log
+          find app/build/outputs -name '*.apk' -print
 
       - name: Surface APK failure details
         if: failure() && steps.apk.outcome == 'failure'
