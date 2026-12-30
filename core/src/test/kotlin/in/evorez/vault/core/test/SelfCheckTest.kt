@@ -1,0 +1,25 @@
+package `in`.evorez.vault.core.test
+
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * JUnit adapter for the dependency-free host suite so that `./gradlew
+ * :core:test` (and CI) exercise exactly the same assertions as
+ * scripts/test-core.sh.
+ */
+class SelfCheckTest {
+
+    @Test
+    fun coreSuitePasses() {
+        CryptoTests.register()
+        VaultCodecTests.register()
+        OtpTests.register()
+        GeneratorTests.register()
+        ImportExportTests.register()
+        BackupDoctorTests.register()
+        AuditTests.register()
+        SessionTests.register()
+        assertTrue("one or more core checks failed", Check.runAll())
+    }
+}
