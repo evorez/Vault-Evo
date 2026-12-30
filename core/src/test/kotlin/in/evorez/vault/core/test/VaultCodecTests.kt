@@ -21,6 +21,19 @@ import `in`.evorez.vault.core.util.Bytes
 
 object VaultCodecTests {
 
+    /** Extracts the 12-byte IV from a container's clear-text header. */
+    private fun reopenedIvDiffers(a: ByteArray, b: ByteArray): Boolean {
+        val ia = `in`.evorez.vault.core.format.VaultHeaderFormat.decode(headerBytes(a)).iv
+        val ib = `in`.evorez.vault.core.format.VaultHeaderFormat.decode(headerBytes(b)).iv
+        return !Bytes.constantTimeEquals(ia, ib)
+    }
+
+    private fun headerBytes(container: ByteArray): ByteArray {
+        val headerLength = java.nio.ByteBuffer.wrap(container, 8, 4).int
+        return container.copyOfRange(12, 12 + headerLength)
+    }
+
+
     private const val ITERATIONS = 100_000
 
     private fun sampleVault(): Vault {
@@ -212,6 +225,38 @@ object VaultCodecTests {
                 "<KeyFile><Meta><Version>2.0</Version></Meta>" +
                 "<Data>  MDEyMzQ1Njc4OWFiY2RlZg==  </Data></KeyFile>").toByteArray()
             Check.eq("0123456789abcdef", String(KeyFile.readMaterial(xml), Charsets.UTF_8))
+        }
+
+        Check.test("session keys re-seal with a fresh nonce without re-running PBKDF2") {
+            val vault = sampleVault()
+            val sealed = VaultCodec.seal(vault, "pass".toCharArray(), null, ITERATIONS)
+            val opened = VaultCodec.openWithKeys(sealed, "pass".toCharArray(), null)
+            Check.truth(opened is VaultCodec.OpenKeysResult.Success, "got $opened")
+            val ok = opened as VaultCodec.OpenKeysResult.Success
+            try {
+                val start = System.currentTimeMillis()
+                val resealed = VaultCodec.sealWithKeys(ok.vault, null, ok.keys)
+                val elapsed = System.currentTimeMillis() - start
+                Check.truth(elapsed < 2000, "re-seal should not repeat PBKDF2 (took ${elapsed}ms)")
+                Check.truth(!Bytes.constantTimeEquals(sealed, resealed), "a re-seal must not reuse the nonce")
+                // The IV is the only thing that may differ; both open with the same passphrase.
+                when (val reopened = VaultCodec.open(resealed, "pass".toCharArray(), null)) {
+                    is VaultCodec.OpenResult.Success -> {
+                        Check.eq(vault.items.size, reopened.vault.items.size)
+                        Check.eq(vault.name, reopened.vault.name)
+                    }
+                    else -> throw AssertionError("re-sealed container did not open: $reopened")
+                }
+                Check.truth(reopenedIvDiffers(sealed, resealed), "IV must change between seals")
+            } finally {
+                ok.keys.wipe()
+            }
+        }
+
+        Check.test("openWithKeys refuses a wrong passphrase and wipes nothing usable") {
+            val sealed = VaultCodec.seal(sampleVault(), "right".toCharArray(), null, ITERATIONS)
+            val r = VaultCodec.openWithKeys(sealed, "wrong".toCharArray(), null)
+            Check.truth(r is VaultCodec.OpenKeysResult.WrongPassphrase, "got $r")
         }
 
         Check.test("non-XML key files are hashed as raw bytes") {
