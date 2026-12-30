@@ -51,7 +51,16 @@ object AndroidCrypto {
     /** True when a hardware-backed (or at least TEE/StrongBox) key can be used. */
     fun isHardwareBacked(): Boolean = try {
         val ks = keyStore()
-        if (!ks.containsAlias(KEY_ALIAS)) return false
+        if (!ks.containsAlias(KEY_ALIAS)) {
+            false
+        } else {
+            hardwareBacked(ks)
+        }
+    } catch (t: Throwable) {
+        false
+    }
+
+    private fun hardwareBacked(ks: KeyStore): Boolean {
         val key = ks.getKey(KEY_ALIAS, null) as? SecretKey ?: return false
         val factory = javax.crypto.SecretKeyFactory.getInstance(key.algorithm, ANDROID_KEYSTORE)
         val info = factory.getKeySpec(key, android.security.keystore.KeyInfo::class.java) as android.security.keystore.KeyInfo
@@ -65,8 +74,6 @@ object AndroidCrypto {
             @Suppress("DEPRECATION")
             info.isInsideSecureHardware
         }
-    } catch (t: Throwable) {
-        false
     }
 
     private fun getOrCreateKey(): SecretKey {
