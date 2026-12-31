@@ -652,6 +652,8 @@ fun VaultApp.showDevProject(frame: FrameLayout, itemId: String) {
 
 var pendingDevProjectId: String? = null
 const val REQUEST_PICK_CERT = 4401
+const val REQUEST_PICK_PHOTO_QR = 4501
+const val REQUEST_PICK_OTP_IMPORT = 4502
 const val REQUEST_PICK_KEYSTORE_PASSWORD = 4402
 
 fun VaultApp.showKeystorePasswordPrompt(frame: FrameLayout) {

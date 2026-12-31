@@ -262,8 +262,23 @@ data class TotpItem(
     val period: Int = 30,
     val groupId: String? = null,
     val linkedLoginId: String? = null,
-    val recoveryCodes: List<String> = emptyList()
-) : VaultItem()
+    val recoveryCodes: List<String> = emptyList(),
+    /** "totp" (default), "hotp" or "steam". */
+    val kind: String = "totp",
+    /** Moving factor for HOTP; ignored by TOTP. */
+    val counter: Long = 0L
+) : VaultItem() {
+    val isHotp: Boolean get() = kind == "hotp"
+    val isSteam: Boolean get() = kind == "steam"
+}
+
+/** A user-defined group used to organise authenticator entries. */
+data class AuthenticatorGroup(
+    val id: String = newId(),
+    val name: String = "",
+    val colorIndex: Int = 0,
+    val createdAt: Long = now()
+)
 
 data class DevProjectItem(
     override val id: String = newId(),
@@ -342,8 +357,24 @@ data class Vault(
     val modifiedAt: Long = now(),
     val folders: List<Folder> = emptyList(),
     val notebooks: List<Notebook> = emptyList(),
-    val items: List<VaultItem> = emptyList()
+    val items: List<VaultItem> = emptyList(),
+    val authenticatorGroups: List<AuthenticatorGroup> = emptyList()
 ) {
+    fun authenticatorGroup(id: String?): AuthenticatorGroup? =
+        authenticatorGroups.firstOrNull { it.id == id }
+
+    /** TOTP entries grouped by their groupId (null key = ungrouped). */
+    fun authenticatorSections(): List<Pair<AuthenticatorGroup?, List<TotpItem>>> {
+        val live = totps().filter { !it.trashed }
+        val out = ArrayList<Pair<AuthenticatorGroup?, List<TotpItem>>>()
+        for (g in authenticatorGroups) {
+            out += g to live.filter { it.groupId == g.id }
+        }
+        val known = authenticatorGroups.map { it.id }.toSet()
+        val rest = live.filter { it.groupId == null || it.groupId !in known }
+        if (rest.isNotEmpty()) out += null to rest
+        return out
+    }
     fun find(id: String): VaultItem? = items.firstOrNull { it.id == id }
 
     fun logins(): List<LoginItem> = items.filterIsInstance<LoginItem>()

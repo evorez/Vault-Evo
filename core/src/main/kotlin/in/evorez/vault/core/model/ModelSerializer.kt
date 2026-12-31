@@ -35,6 +35,7 @@ object ModelSerializer {
             ),
             "folders" to vault.folders.map { folderToJson(it) },
             "notebooks" to vault.notebooks.map { notebookToJson(it) },
+            "authenticatorGroups" to vault.authenticatorGroups.map { groupToJson(it) },
             "items" to vault.items.map { itemToJson(it) }
         )
         return Json.write(doc)
@@ -53,6 +54,20 @@ object ModelSerializer {
         "name" to n.name,
         "parentId" to n.parentId,
         "color" to n.color
+    )
+
+    private fun groupToJson(g: AuthenticatorGroup) = linkedMapOf(
+        "id" to g.id,
+        "name" to g.name,
+        "colorIndex" to g.colorIndex,
+        "createdAt" to g.createdAt
+    )
+
+    private fun groupFromJson(m: Map<String, Any?>) = AuthenticatorGroup(
+        id = m.str("id") ?: newId(),
+        name = m.str("name") ?: "",
+        colorIndex = (m.int("colorIndex") ?: 0L).toInt(),
+        createdAt = m.int("createdAt") ?: now()
     )
 
     private fun itemToJson(item: VaultItem): Map<String, Any?> {
@@ -118,7 +133,9 @@ object ModelSerializer {
                     "period" to item.period,
                     "groupId" to item.groupId,
                     "linkedLoginId" to item.linkedLoginId,
-                    "recoveryCodes" to item.recoveryCodes
+                    "recoveryCodes" to item.recoveryCodes,
+                    "kind" to item.kind,
+                    "counter" to item.counter
                 )
             )
             is DevProjectItem -> base.putAll(
@@ -200,6 +217,7 @@ object ModelSerializer {
         val v = doc.obj("vault") ?: throw IllegalArgumentException("missing vault object")
         val folders = (doc.list("folders") ?: emptyList()).map { folderFromJson(it as Map<String, Any?>) }
         val notebooks = (doc.list("notebooks") ?: emptyList()).map { notebookFromJson(it as Map<String, Any?>) }
+        val groups = (doc.list("authenticatorGroups") ?: emptyList()).map { groupFromJson(it as Map<String, Any?>) }
         val items = (doc.list("items") ?: emptyList()).map { itemFromJson(it as Map<String, Any?>) }
         return Vault(
             id = v.str("id") ?: newId(),
@@ -208,7 +226,8 @@ object ModelSerializer {
             modifiedAt = v.int("modifiedAt") ?: now(),
             folders = folders,
             notebooks = notebooks,
-            items = items
+            items = items,
+            authenticatorGroups = groups
         )
     }
 
@@ -302,7 +321,9 @@ object ModelSerializer {
                 period = (m.int("period") ?: 30L).toInt(),
                 groupId = m.str("groupId"),
                 linkedLoginId = m.str("linkedLoginId"),
-                recoveryCodes = stringList(m, "recoveryCodes")
+                recoveryCodes = stringList(m, "recoveryCodes"),
+                kind = m.str("kind") ?: "totp",
+                counter = m.int("counter") ?: 0L
             )
             ItemType.DEV_PROJECT -> DevProjectItem(
                 id = common.id, title = common.title, folderId = common.folderId,

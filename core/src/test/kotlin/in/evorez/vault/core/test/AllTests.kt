@@ -23,6 +23,9 @@ object AllTests {
         BiometricEnvelopeTests.register()
         AutofillPolicyTests.register()
         DigitalAssetLinksTests.register()
+        QrCodeTests.register()
+        QrDecoderTests.register()
+        AuthenticatorOpsTests.register()
 
         val ok = Check.runAll()
         if (!ok) kotlin.system.exitProcess(1)
