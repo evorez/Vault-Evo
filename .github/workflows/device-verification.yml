@@ -34,6 +34,9 @@ on:
 
 permissions:
   contents: read
+  # Used to publish a check run carrying the failure detail.
+  checks: write
+  statuses: write
 
 concurrency:
   group: device-verification-${{ github.ref }}
@@ -100,6 +103,8 @@ jobs:
 
       - name: Run instrumented tests on Android emulator
         id: device
+        env:
+          SHARD_INDEX: ${{ matrix.shard }}
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 35
@@ -117,18 +122,27 @@ jobs:
       - name: Surface device-test failure details
         if: failure()
         shell: bash
+        env:
+          SHARD_INDEX: ${{ matrix.shard }}
         run: |
+          set +e
           echo "::error title=device-tests::instrumented tests failed — see the device-test-report artifact and annotations below"
-          grep -E "FAILED|AssertionError|Exception|Caused by|^e: |There were failing tests|> Task .* FAILED" device-test.log \
-            | head -160 | while IFS= read -r line; do
-              line="${line//'%'/'%25'}"; line="${line//$'\r'/'%0D'}"; line="${line//$'\n'/'%0A'}"
-              echo "::error title=device-test::$line"
-            done
+          if [ -f device-test.log ]; then
+            grep -E "FAILED|AssertionError|Exception|Caused by|^e: |There were failing tests|> Task .* FAILED" device-test.log \
+              | head -160 | while IFS= read -r line; do
+                line="${line//'%'/'%25'}"; line="${line//$'\r'/'%0D'}"; line="${line//$'\n'/'%0A'}"
+                echo "::error title=device-test::$line"
+              done
+          fi
           find app/build/outputs/androidTest-results -name '*.xml' -print 2>/dev/null | while IFS= read -r xml; do
             echo "::group::$xml"
-            head -c 20000 "$xml" || true
+            head -c 20000 "$xml" 2>/dev/null
             echo "::endgroup::"
           done
+          # A compact machine-readable verdict, used by the summary + status steps.
+          python3 -c "import glob, xml.etree.ElementTree as ET; print('\n'.join(sorted({(tc.get('classname','?').split('.')[-1] + '#' + tc.get('name','?')) for t in [ET.parse(p).getroot() for p in glob.glob('app/build/outputs/androidTest-results/**/TEST-*.xml', recursive=True)] for tc in t.iter('testcase') if tc.find('failure') is not None or tc.find('error') is not None})))" \
+            > failed-tests.txt 2>/dev/null
+          exit 0
 
       # NOTE: `adb logcat -d` blocks forever once the emulator-runner has shut
       # the device down, which is what previously hung this job past its
@@ -143,6 +157,26 @@ jobs:
           cp device-test.log device-artifacts/ 2>/dev/null || true
           cp androidtest-compile.log device-artifacts/ 2>/dev/null || true
           true
+
+      # GitHub-native surface: a check run can carry up to 64 KB of output text,
+      # which stays readable through the API even when the job log is truncated.
+      - name: Publish failure verdict as a check run
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHARD_INDEX: ${{ matrix.shard }}
+        run: |
+          set +e
+          python3 scripts/report-device-failures.py \
+            "${{ github.repository }}" "${{ github.sha }}" "$SHARD_INDEX" /tmp/checkrun.json
+          curl -sS -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/check-runs" \
+            --data @/tmp/checkrun.json
+          echo
+          exit 0
 
       - name: Upload device test reports
         if: always()
@@ -160,6 +194,7 @@ jobs:
         if: always()
         shell: bash
         run: |
+          set +e
           SUMMARY="device-artifacts/summary.md"
           mkdir -p device-artifacts
           {
@@ -181,7 +216,7 @@ jobs:
             echo "| \`$NAME\` | $TESTS | $FAILS | $ERRORS | $SKIPPED |" >> "$SUMMARY"
           done
           if ! grep -q '^| `' "$SUMMARY"; then
-            echo "| (no JUnit XML produced) | 0 | 0 | 0 | 0 |" >> "$SUMMARY"
+            echo "| (no JUnit XML produced) | 0 | 0 | 0 | 0 |" >> "$SUMMARY" || true
           fi
           # Per-test verdicts parsed from the JUnit XML with python, so a failure
           # is readable from the run page even when the job log is not. Done as a
@@ -198,7 +233,7 @@ jobs:
           } >> "$SUMMARY"
           cat "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"
           cat "$SUMMARY" > device-artifacts/summary.md
-          true
+          exit 0
 
   merge:
     name: Device verification result
