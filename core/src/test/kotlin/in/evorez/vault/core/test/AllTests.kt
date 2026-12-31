@@ -27,6 +27,7 @@ object AllTests {
         QrDecoderTests.register()
         AuthenticatorOpsTests.register()
         CameraLifecycleTests.register()
+        PasswordAutosaveTests.register()
 
         val ok = Check.runAll()
         if (!ok) kotlin.system.exitProcess(1)
