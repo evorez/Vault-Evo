@@ -132,7 +132,17 @@ data class PasskeyRef(
     val credentialId: String,
     val userHandle: String? = null,
     val provider: String = "android",
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    /** Base64 PKCS#8 private key; only present once created on this device. */
+    val privateKeyPkcs8: String? = null,
+    /** Base64 COSE_Key public key for the WebAuthn credential. */
+    val publicKeyCose: String? = null,
+    /** Base64 user id the passkey was registered for. */
+    val userId: String? = null,
+    val userName: String? = null,
+    val userDisplayName: String? = null,
+    /** Monotonic signature counter (WebAuthn signCount). */
+    val signCount: Int = 0
 )
 
 /**

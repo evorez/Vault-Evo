@@ -30,6 +30,8 @@ object AllTests {
         PasswordAutosaveTests.register()
         SaveRequestPolicyTests.register()
         PasskeyCryptoTests.register()
+        PasskeyOpsTests.register()
+        CredentialProviderPolicyTests.register()
 
         val ok = Check.runAll()
         if (!ok) kotlin.system.exitProcess(1)

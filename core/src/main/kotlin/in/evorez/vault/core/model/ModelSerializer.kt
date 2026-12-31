@@ -159,7 +159,13 @@ object ModelSerializer {
                     "credentialId" to it.credentialId,
                     "userHandle" to it.userHandle,
                     "provider" to it.provider,
-                    "createdAt" to it.createdAt
+                    "createdAt" to it.createdAt,
+                    "privateKeyPkcs8" to it.privateKeyPkcs8,
+                    "publicKeyCose" to it.publicKeyCose,
+                    "userId" to it.userId,
+                    "userName" to it.userName,
+                    "userDisplayName" to it.userDisplayName,
+                    "signCount" to it.signCount
                 )
             }
         }
@@ -363,7 +369,13 @@ object ModelSerializer {
                         credentialId = it.str("credentialId") ?: "",
                         userHandle = it.str("userHandle"),
                         provider = it.str("provider") ?: "android",
-                        createdAt = it.int("createdAt") ?: 0L
+                        createdAt = it.int("createdAt") ?: 0L,
+                        privateKeyPkcs8 = it.str("privateKeyPkcs8"),
+                        publicKeyCose = it.str("publicKeyCose"),
+                        userId = it.str("userId"),
+                        userName = it.str("userName"),
+                        userDisplayName = it.str("userDisplayName"),
+                        signCount = (it.int("signCount") ?: 0L).toInt()
                     )
                 },
                 linkedLoginId = m.str("linkedLoginId")
