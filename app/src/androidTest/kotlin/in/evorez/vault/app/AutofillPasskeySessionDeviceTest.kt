@@ -355,9 +355,21 @@ class AutofillPasskeySessionDeviceTest {
         val proposal = PasswordAutosave.propose(listOf(vault), obs, preferredVaultId = vault.id)
         assertNotNull("a proposal must be built", proposal)
         assertEquals("preparing a proposal must not mutate the vault", before, vault.items.size)
-        val applied = PasswordAutosave.apply(proposal!!)
-        assertEquals("applying the confirmed proposal adds exactly one login", before + 1, applied.items.size)
-        assertTrue(applied.logins().any { it.password == "synthetic-proposed-password" })
+        // The observation matches the existing login at example.com, so this is
+        // an UPDATE, not a new entry: the item count must not change, the stored
+        // password must be replaced, and the retired password must survive only
+        // in the encrypted history.
+        assertEquals(PasswordAutosave.Action.UPDATE, proposal!!.action)
+        val applied = PasswordAutosave.apply(proposal)
+        assertEquals("an update must not add a second login", before, applied.items.size)
+        val updated = applied.logins().single { it.id == proposal.updated.id }
+        assertEquals("synthetic-proposed-password", updated.password)
+        assertTrue(
+            "the previous password must be retained in encrypted history",
+            updated.passwordHistory.any { it.password == "synthetic-autofill-password" }
+        )
+        assertTrue("the replaced password must no longer be the live password",
+            updated.password != "synthetic-autofill-password")
     }
 
     @Test

@@ -33,7 +33,10 @@ class AppInstrumentedTests {
         val pm = context.packageManager
         val intent = android.content.Intent(android.service.autofill.AutofillService.SERVICE_INTERFACE)
             .setPackage(context.packageName)
-        val resolved = pm.queryIntentServices(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        // The platform queries autofill services by action alone (no
+        // CATEGORY_DEFAULT), so MATCH_DEFAULT_ONLY would never match a real
+        // AutofillService declaration.
+        val resolved = pm.queryIntentServices(intent, 0)
         assertTrue("AutofillService should be declared", resolved.any { it.serviceInfo.name.endsWith("EvorezAutofillService") })
     }
 

@@ -77,10 +77,35 @@ class VaultFlowDeviceTest {
             "FLAG_SECURE must be set on the window",
             (a.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
         )
-        // Only one permission is declared, and it was never requested at launch.
+        // The app declares exactly one runtime permission of its own (CAMERA),
+        // and it is never a network/storage/location/contacts permission. The
+        // merged manifest also carries library-declared normal permissions
+        // (biometric/hardware notes and the generated DYNAMIC_RECEIVER
+        // permission), which are not requested from the user.
         val declared = a.packageManager.getPackageInfo(a.packageName, android.content.pm.PackageManager.GET_PERMISSIONS)
             .requestedPermissions?.toList() ?: emptyList()
-        assertEquals("exactly one permission (CAMERA)", listOf(android.Manifest.permission.CAMERA), declared)
+        assertTrue("CAMERA must be the declared camera permission", declared.contains(android.Manifest.permission.CAMERA))
+        val dangerous = declared.filter { perm ->
+            val info = runCatching {
+                a.packageManager.getPermissionInfo(perm, 0)
+            }.getOrNull()
+            info != null && info.protectionLevel and android.content.pm.PermissionInfo.PROTECTION_DANGEROUS != 0
+        }
+        assertEquals(
+            "CAMERA must be the only dangerous permission the app declares",
+            listOf(android.Manifest.permission.CAMERA),
+            dangerous.sorted()
+        )
+        for (forbidden in listOf(
+            android.Manifest.permission.INTERNET,
+            android.Manifest.permission.ACCESS_NETWORK_STATE,
+            android.Manifest.permission.READ_EXTERNAL_STORAGE,
+            android.Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            android.Manifest.permission.ACCESS_FINE_LOCATION,
+            android.Manifest.permission.READ_CONTACTS
+        )) {
+            assertFalse("$forbidden must never be declared", declared.contains(forbidden))
+        }
     }
 
     @Test

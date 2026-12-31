@@ -27,14 +27,17 @@ fun VaultApp.showShell(frame: FrameLayout) {
         orientation = LinearLayout.VERTICAL
         setBackgroundColor(Ui.Colors.background)
     }
+    // The tab content lives inside an overlay FrameLayout so the floating
+    // creation button can sit on top of it. `content` is attached exactly once,
+    // to `overlay`; adding it to `outer` as well would throw "the specified
+    // child already has a parent" on the second addView.
     val content = FrameLayout(this).apply {
-        layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+        layoutParams = FrameLayout.LayoutParams(-1, -1)
     }
-    outer.addView(content)
 
     // content area + floating action button overlay
     val overlay = FrameLayout(this).apply {
-        layoutParams = LinearLayout.LayoutParams(-1, -1)
+        layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
     }
     overlay.addView(content)
     outer.addView(overlay)
