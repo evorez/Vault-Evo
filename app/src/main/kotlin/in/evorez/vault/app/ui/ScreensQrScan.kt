@@ -13,7 +13,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import `in`.evorez.vault.app.MainActivity
-import `in`.evorez.vault.app.qr.QrDecoderBridge
+import `in`.evorez.vault.app.qr.QrDecodeEngine
 import `in`.evorez.vault.core.qr.QrDecoder
 
 /**
@@ -25,17 +25,19 @@ import `in`.evorez.vault.core.qr.QrDecoder
  * preview is stopped on every exit path, and the permission is requested at
  * the moment of first use and never at launch.
  *
- * Decoding uses the framework camera API and [QrDecoder] (pure Kotlin), so no
- * scanner library is linked into the app.
+ * Decoding uses the framework camera API and [QrDecodeEngine], which is the
+ * maintained ZXing decoder in the Gradle/CI build and the project's
+ * pure-Kotlin decoder in the dependency-free sandbox build.
  */
 class QrScannerController(private val activity: MainActivity, private val preview: SurfaceView) :
     SurfaceHolder.Callback, Camera.PreviewCallback {
 
     private var camera: Camera? = null
-    private var running = false
-    private var handled = false
     private var frameCount = 0
     private val decodeStride = 3 // decode every third frame; the preview stays smooth
+
+    /** Pure state machine; the guarantees live there and are unit-tested. */
+    internal val lifecycle = `in`.evorez.vault.core.qr.CameraLifecycle()
 
     /** Called on the UI thread with the first decoded text. */
     var onResult: ((String) -> Unit)? = null
@@ -45,15 +47,14 @@ class QrScannerController(private val activity: MainActivity, private val previe
         preview.holder.addCallback(this)
     }
 
+    /** Opens the camera. Called only from the explicit "Start camera" tap. */
     fun start() {
-        if (running) return
-        handled = false
-        running = true
+        if (!lifecycle.start()) return
         openCamera()
     }
 
     fun stop() {
-        running = false
+        lifecycle.stop()
         preview.holder.removeCallback(this)
         release()
     }
@@ -67,12 +68,11 @@ class QrScannerController(private val activity: MainActivity, private val previe
     }
 
     private fun openCamera() {
-        if (!running) return
         val c = try {
             Camera.open()
         } catch (t: Throwable) {
             onError?.invoke("Camera is not available on this device")
-            running = false
+            lifecycle.onOpenFailed()
             return
         }
         camera = c
@@ -93,29 +93,32 @@ class QrScannerController(private val activity: MainActivity, private val previe
             c.startPreview()
             // The view callback keeps the preview upright regardless of sensor orientation.
             c.setDisplayOrientation(90)
+            lifecycle.onOpened()
         }.onFailure {
             onError?.invoke("Could not start the camera preview")
             release()
-            running = false
+            lifecycle.onOpenFailed()
         }
     }
 
     // --------------------------------------------------------- SurfaceHolder
 
     override fun surfaceCreated(holder: SurfaceHolder) {
-        if (running) openCamera()
+        if (lifecycle.onSurfaceCreated()) openCamera()
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
+        lifecycle.onSurfaceDestroyed()
         release()
     }
 
     // ------------------------------------------------------------- frames
 
     override fun onPreviewFrame(data: ByteArray?, camera: Camera?) {
-        if (data == null || handled || !running) return
+        if (data == null) return
+        if (!lifecycle.shouldDecodeFrame()) return
         frameCount++
         if (frameCount % decodeStride != 0) return
         val size = camera?.parameters?.previewSize ?: return
@@ -127,11 +130,12 @@ class QrScannerController(private val activity: MainActivity, private val previe
         val gray = IntArray(w * h)
         for (i in 0 until w * h) gray[i] = data[i].toInt() and 0xFF
         val text = try {
-            QrDecoderBridge.decode(gray, w, h)
+            QrDecodeEngine.decode(gray, w, h)
         } catch (t: Throwable) {
             null
         } ?: return
-        handled = true
+        // Deliver exactly once, then stop.
+        if (!lifecycle.onCodeDecoded()) return
         activity.runOnUiThread {
             stop()
             onResult?.invoke(text)
@@ -197,7 +201,10 @@ fun VaultApp.showQrScan(frame: FrameLayout, hint: String = "Point the camera at 
         onQrScanned(text)
     }
     // Stop the camera when the user leaves this screen by any route.
-    onScreenLeave = { controller.stop() }
+    onScreenLeave = {
+        controller.lifecycle.onLeaveScreen()
+        controller.stop()
+    }
 }
 
 /**
@@ -234,7 +241,7 @@ fun VaultApp.decodeQrFromImage(uri: android.net.Uri): String? {
             val b = p and 0xFF
             gray[i] = (r * 299 + g * 587 + b * 114) / 1000
         }
-        QrDecoderBridge.decode(gray, w, h)
+        QrDecodeEngine.decode(gray, w, h)
     } catch (t: Throwable) {
         null
     } finally {

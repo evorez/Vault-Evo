@@ -60,6 +60,24 @@ jobs:
             echo "::error title=core-test::$line"
           done
 
+      - name: App unit tests (ZXing decode engine)
+        id: apptest
+        if: success()
+        shell: bash
+        run: |
+          set -o pipefail
+          # Runs app/src/test with the real com.google.zxing:core dependency on
+          # the classpath, so the typed ZXing engine is actually exercised.
+          ./gradlew :app:testDebugUnitTest --no-daemon --console=plain --stacktrace 2>&1 | tee app-test.log
+
+      - name: Surface app-test failure details
+        if: failure() && steps.apptest.outcome == 'failure'
+        run: |
+          grep -E "^e: |error:|Unresolved|FAILED|Exception|Caused by|What went wrong|expecting|expected|Cannot|not found|type mismatch|AssertionError" app-test.log | head -120 | while IFS= read -r line; do
+            line="${line//'%'/'%25'}"; line="${line//$'\r'/'%0D'}"; line="${line//$'\n'/'%0A'}"
+            echo "::error title=app-test::$line"
+          done
+
       - name: Build debug APK
         id: apk
         if: success()
@@ -93,6 +111,7 @@ jobs:
           name: build-logs
           path: |
             core-test.log
+            app-test.log
             apk-build.log
           if-no-files-found: ignore
           retention-days: 7
@@ -102,6 +121,8 @@ jobs:
         uses: actions/upload-artifact@v5
         with:
           name: core-test-report
-          path: core/build/reports/tests/test
+          path: |
+            core/build/reports/tests/test
+            app/build/reports/tests/testDebugUnitTest
           if-no-files-found: ignore
           retention-days: 7

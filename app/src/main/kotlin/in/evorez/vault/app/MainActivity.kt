@@ -113,10 +113,18 @@ class MainActivity : VaultApp() {
                 render { showItemEditor(it, id) }
             }
             REQUEST_PICK_PHOTO_QR -> {
-                val uri = data?.data ?: return
+                // Cancelled picker (data null / RESULT_CANCELED) or a locked
+                // session: return to the authenticator without touching state.
+                val uri = data?.data
+                if (uri == null || vault == null) {
+                    pendingQrUri = null
+                    render { showAuthenticator(it) }
+                    return
+                }
                 val text = decodeQrFromImage(uri)
                 if (text == null) {
                     toast("No QR code found in that image")
+                    render { showAuthenticator(it) }
                 } else {
                     onQrScanned(text)
                 }

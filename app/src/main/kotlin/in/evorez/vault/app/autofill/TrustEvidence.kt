@@ -56,41 +56,33 @@ internal object TrustEvidence {
     }
 
     /**
-     * Package names the system reports as the current default browser.
+     * The package the system resolves as the user's default browser.
      *
-     * `RoleManager.getRoleHolders` is not public API on every compile SDK, so
-     * it is called through reflection and the method may be absent.  If the
-     * role service is unavailable the browser intent resolution is used as a
-     * fallback.  Fails closed to an empty set on any error.
+     * Uses only documented public API: an `ACTION_VIEW` https+BROWSABLE intent
+     * resolved with `MATCH_DEFAULT_ONLY`.  There is no public way to enumerate
+     * role holders (`RoleManager.getRoleHolders` is a system API that requires
+     * MANAGE_ROLE_HOLDERS), so the default-browser resolution is the supported
+     * equivalent.  When no default browser is set the resolver returns the
+     * system chooser (`android`), which is explicitly rejected instead of
+     * being trusted.  Fails closed to an empty set on any error.
      */
     fun browserRoleHolders(context: Context): Set<String> {
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val rm = context.getSystemService(Context.ROLE_SERVICE) ?: return emptySet()
-                val roleManagerClass = Class.forName("android.app.role.RoleManager")
-                val roleBrowser = runCatching {
-                    roleManagerClass.getField("ROLE_BROWSER").get(null) as String
-                }.getOrNull() ?: "android.app.role.BROWSER"
-                val available = runCatching {
-                    roleManagerClass.getMethod("isRoleAvailable", String::class.java)
-                        .invoke(rm, roleBrowser) as? Boolean
-                }.getOrNull() ?: false
-                if (!available) return emptySet()
-                val holders = runCatching {
-                    roleManagerClass.getMethod("getRoleHolders", String::class.java)
-                        .invoke(rm, roleBrowser) as? List<*>
-                }.getOrNull()
-                if (holders != null) return holders.filterIsInstance<String>().toSet()
-                // Fall through to the intent-based check when the method is absent.
-            }
+        return try {
             val intent = android.content.Intent(
                 android.content.Intent.ACTION_VIEW,
                 android.net.Uri.parse("https://example.com")
             )
+            intent.addCategory(android.content.Intent.CATEGORY_BROWSABLE)
             val resolved = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
-            return setOfNotNull(resolved?.activityInfo?.packageName)
+                ?: return emptySet()
+            val info = resolved.activityInfo ?: return emptySet()
+            val pkg = info.packageName
+            if (pkg.isNullOrBlank()) return emptySet()
+            // No default browser set: the resolver hands back the system chooser.
+            if (pkg == "android") return emptySet()
+            setOf(pkg)
         } catch (t: Throwable) {
-            return emptySet()
+            emptySet()
         }
     }
 

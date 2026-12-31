@@ -355,6 +355,10 @@ open class VaultApp : Activity() {
         pendingCertBytes?.let { Bytes.wipe(it) }
         pendingCertBytes = null
         pendingDevProjectId = null
+        // A scanned or pasted otpauth URI holds a plaintext OTP secret.
+        pendingQrUri = null
+        pendingQrScanHint = ""
+        authenticatorTargetGroup = null
     }
 
     /**

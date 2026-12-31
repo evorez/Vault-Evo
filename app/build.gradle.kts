@@ -16,6 +16,23 @@ android {
     namespace = "in.evorez.vault"
     compileSdk = 35
 
+    // QR decode engine source set.
+    //  * Gradle (CI, Maven reachable): the ZXing-backed engine in src/zxing,
+    //    which calls the maintained com.google.zxing:core API directly (typed,
+    //    no reflection).
+    //  * Sandbox build (no Maven): src/builtin, delegating to the pure-Kotlin
+    //    QrDecoder.  scripts/build-apk.sh compiles src/builtin instead.
+    // Only one of the two declares `QrDecodeEngine`, so the two must not be
+    // compiled together.
+    sourceSets {
+        getByName("main") {
+            kotlin.srcDirs("src/main/kotlin", "src/zxing/kotlin")
+        }
+        getByName("test") {
+            kotlin.srcDirs("src/test/kotlin")
+        }
+    }
+
     defaultConfig {
         // Development application id for the independent Agent 2 build.
         // The shipped product uses in.evorez.vault; keeping a distinct id lets
@@ -97,10 +114,10 @@ android {
 dependencies {
     implementation(project(":core"))
 
-    // Maintained QR decoder, resolved from Maven Central by Gradle in CI.
-    // The sandbox build (scripts/build-apk.sh) cannot reach Maven, so the
-    // app falls back to its own pure-Kotlin QrDecoder when this class is not
-    // on the classpath at runtime; see QrDecoderBridge.
+    // Maintained QR decoder, resolved from Maven Central by Gradle in CI and
+    // called directly through the typed API in src/zxing/kotlin (no
+    // reflection). The sandbox build compiles src/builtin/kotlin instead,
+    // which delegates to the project's pure-Kotlin QrDecoder.
     implementation(libs.zxing.core)
 
     // No third-party runtime dependencies are required by the framework UI.

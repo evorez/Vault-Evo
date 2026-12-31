@@ -28,6 +28,7 @@ class SelfCheckTest {
         QrCodeTests.register()
         QrDecoderTests.register()
         AuthenticatorOpsTests.register()
+        CameraLifecycleTests.register()
         assertTrue("one or more core checks failed", Check.runAll())
     }
 }
