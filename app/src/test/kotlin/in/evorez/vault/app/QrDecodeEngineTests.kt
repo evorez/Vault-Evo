@@ -117,4 +117,14 @@ class QrDecodeEngineTests {
         }
         assertEquals(text, QrDecodeEngine.decode(g, w0, h0))
     }
+    @Test
+    fun `a clean integer-scaled symbol still decodes (detector sampling regression)`() {
+        // ZXing's detector can land one version too small when the image is an
+        // exact multiple of the module size. This exact fixture (v2, ECC H,
+        // scale 4, quiet zone 4) used to raise ChecksumException; the engine's
+        // binarizer/padding fallback ladder must recover it.
+        val text = "EVRX-H-98765"
+        val (g, w, h) = render(text, QrCode.Ecc.H, 4, 4)
+        assertEquals(text, QrDecodeEngine.decode(g, w, h))
+    }
 }
