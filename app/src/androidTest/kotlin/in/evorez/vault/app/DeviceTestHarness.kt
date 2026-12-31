@@ -418,8 +418,26 @@ object DeviceTestHarness {
         idle()
     }
 
-    /** Locks the vault the way a user does: Home tab, then the Lock quick action. */
+    /**
+     * Locks the vault the way a user does. First walks back to the tabbed shell
+     * (a sub-screen such as the authenticator or an editor has no tab bar), then
+     * uses the Home tab's Lock quick action.
+     */
     fun lockViaUi(activity: MainActivity) {
+        var guard = 0
+        while (!activity.isOnShell() && guard < 12) {
+            val back = views(activity).firstOrNull {
+                (it is TextView || it is CheckBox || it is android.widget.Button) &&
+                    it.text?.toString()?.trim() == "Back"
+            }
+            if (back == null) {
+                // Nothing to walk back through; break and use whatever is on screen.
+                break
+            }
+            onMain { clickableAncestor(back)?.performClick() ?: back.performClick() }
+            idle()
+            guard++
+        }
         if (!hasText(activity, "Lock")) click(activity, "Home")
         idle()
         click(activity, "Lock")

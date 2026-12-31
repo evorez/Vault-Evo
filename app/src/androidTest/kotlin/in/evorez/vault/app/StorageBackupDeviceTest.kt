@@ -98,6 +98,11 @@ class StorageBackupDeviceTest {
         val created = DeviceTestHarness.waitUntil(40_000L) { store().listBackups().isNotEmpty() }
         assertTrue("a backup file must be written", created)
         assertTrue("the backup timestamp must be recorded", lastBackupAt() > 0L)
+        // The backup flow ends by handing the file to the system share sheet. On
+        // a real device that leaves the app, which (with the default
+        // lock-on-background) locks the vault. Dismiss it and come back so the
+        // rest of the test can read the live vault.
+        DeviceTestHarness.dismissChooserAndResume(a, VaultFlowDeviceTest.SYNTH_PASS)
 
         val backupFile = store().listBackups().first()
         assertTrue("backup carries the .evorez extension", backupFile.name.endsWith(".evorez"))
