@@ -86,7 +86,7 @@ macKey     = derived[32..64]
 
 | Option | Verdict |
 |---|---|
-| **KDBX 4** (KeePassXC/DX) | Best interoperability, but needs Argon2d/id and Twofish. No vetted Kotlin/JVM implementation is reachable from this build environment, and writing Argon2 from scratch would be worse than the current risk. |
+| **KDBX 4** (KeePassXC/DX) | **Adopted as an interoperability format (Phase 4), not the storage format.** Export/import goes through the maintained Kotpass library (`app.keemobile:kotpass`, MIT) in the Gradle/CI build; no KDBX cryptography is hand-rolled. EVRX remains the on-disk container. |
 | **Tink** (Google, Apache-2.0) | Reviewed, maintained, and reachable in CI via Maven (`com.google.crypto.tink`). Good candidate for the AEAD/KDF layer, but Tink has **no vault format** — it would replace the crypto primitives, not the container design. |
 | **AndroidX Security** (Tink-backed) | Suitable for the Android device layer (keystore-wrapped keys), not for a portable vault file. |
 | **SQLCipher** | Needs native code; out of scope for a pure-Kotlin core. |
@@ -99,9 +99,11 @@ macKey     = derived[32..64]
    replacing PBKDF2 for existing vaults (old vaults must still open).
 3. Move AEAD/KDF plumbing to **Tink** where the library is available (CI and
    Gradle builds); keep a no-dependency fallback for the restricted build.
-4. Add a **KDBX 4 read-only import** once a vetted JVM implementation is
-   available, so users can bring KeePass vaults in without us hand-rolling
-   Argon2/Twofish.
+4. **Done (Phase 4):** KDBX 3.x/4.x import and export via the maintained
+   **Kotpass** library (`app.keemobile:kotpass:0.13.0`). It lives in
+   `core/src/kdbx` (Gradle/CI) with a no-library stub in `core/src/builtin`
+   for the sandbox build. EVRX containers are untouched, and no second custom
+   encryption format was introduced: KDBX is KeePass's own format.
 
 ## Compatibility promise
 

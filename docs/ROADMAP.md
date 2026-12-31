@@ -23,9 +23,9 @@ Legend: ✅ done + verified · 🟡 implemented, verification pending · 🔧 kn
 | Password health (weak/reused/expired/old) | ✅ | offline only |
 | Multiple vaults | 🟡 | multiple files supported; UI lists them on lock screen |
 | Bulk operations (select, move, fav, pin, archive, trash, tag, duplicate, delete) | ✅ | Vault tab "Select / bulk" |
-| KDBX 4 read-only import | ⛔ | needs Argon2 + Twofish + ChaCha20; no vetted impl reachable, see FORMAT.md |
+| KDBX 4 import + export | ✅ | maintained Kotpass library (MIT, Maven Central); round-trip verified in CI |
 | AutofillService | 🟡📱 | framework-only service, session-gated, origin-matched; needs on-device verification |
-| Credential Manager / Digital Asset Links passkeys | ⬜ | needs Play services `androidx.credentials`; not resolvable here. Passkey items are stored in the model for future wiring |
+| Credential Manager / passkeys | 🟡📱 | androidx.credentials provider (get/create, passkey + password, lock/unlock flow, user verification); needs on-device verification |
 | Google Drive encrypted backup | ⬜ | needs OAuth + INTERNET permission; deliberately absent |
 | Breach checks (k-anonymity) | ⬜ | optional, off by default |
 | Biometric unlock UI | 🟡📱 | Security toggle + lock-screen prompt wired via auth-required Keystore key; host-tested envelope codec; device verification pending |

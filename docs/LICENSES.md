@@ -2,8 +2,9 @@
 
 Evorez Vault is written from scratch and depends on no AndroidX, Google Play
 Services or network library at runtime. Third-party artefacts redistributed
-inside the app: a public-suffix data file and (in the Gradle/CI build) the ZXing
-QR decoder. Their licences and provenance are recorded here.
+inside the app: a public-suffix data file and, in the Gradle/CI build, the ZXing
+QR decoder, the AndroidX Credential Manager provider, and the Kotpass KDBX
+library. Their licences and provenance are recorded here.
 
 ## Public Suffix List (PSL)
 
@@ -67,3 +68,31 @@ detects at runtime which decoder is available. Only the QR decoder is used
 - No networking library: the manifest declares no `INTERNET` permission and the
   app performs no network requests.
 - No bundled fonts or icon assets beyond the app's own vector drawable.
+
+## Kotpass (KDBX / KeePass 2.x library)
+
+| Field | Value |
+|---|---|
+| Coordinate | `app.keemobile:kotpass:0.13.0` |
+| Licence | MIT |
+| Source | <https://github.com/keemobile/kotpass> |
+| Used by | `core/src/kdbx/.../KdbxEngine.kt` — KDBX 4.x import/export |
+| Transitive | `com.squareup.okio:okio:3.9.0` (Apache-2.0), `org.redundent:kotlin-xml-builder:1.9.1` (Apache-2.0) |
+
+Kotpass implements the KeePass KDBX 3.x/4.x format (including Argon2, AES-KDF,
+AES/ChaCha20 and Salsa20) in Kotlin. It is resolved by Gradle in CI and is not
+present in the sandbox build, which compiles the no-library stub in
+`core/src/builtin`. No KDBX cryptography is implemented in this repository.
+
+## AndroidX Credential Manager (`androidx.credentials`)
+
+| Field | Value |
+|---|---|
+| Coordinate | `androidx.credentials:credentials:1.5.0` |
+| Licence | Apache License 2.0 |
+| Source | <https://developer.android.com/jetpack/androidx/releases/credentials> |
+| Used by | `app/src/credentials/.../EvorezCredentialProviderService.kt` |
+
+Provides the `CredentialProviderService` / `PendingIntentHandler` API used to
+integrate with Android's Credential Manager (passkeys and passwords). Resolved
+by Gradle in CI; the sandbox build does not compile `app/src/credentials`.

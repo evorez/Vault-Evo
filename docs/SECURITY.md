@@ -148,11 +148,12 @@ no network request is made and no network permission is declared.
   standard from the platform provider.
 * The Agent 2 build has **no network permission** and no Google Drive client, so
   the optional Drive backup is not present.
-* KDBX 4 (KeePassXC/KeePassDX) import is not implemented: it needs Argon2, Twofish
-  and ChaCha20, none of which ship with the Android platform provider or are
-  reachable as vetted libraries in this build environment. Writing them from
-  scratch was judged worse than documenting the gap. CSV/JSON import covers
-  KeePass 1.x CSV exports and KeePassXC CSV exports.
+* KDBX (KeePass 2.x) import/export is implemented through the maintained
+  **Kotpass** library (`app.keemobile:kotpass`, MIT) in the Gradle/CI build.
+  All KDBX cryptography (Argon2, AES/ChaCha20, Salsa20) is Kotpass's; nothing is
+  hand-rolled and EVRX remains the on-disk format. The restricted sandbox build
+  ships a stub that reports KDBX unavailable rather than a partial implementation.
+  CSV/JSON import still covers KeePass 1.x / KeePassXC CSV exports.
 * No hidden password reset exists. A lost passphrase means unrecoverable data —
   this is a deliberate property, documented in the onboarding copy.
 * Passphrase strength is the user's responsibility; the app enforces a minimum
