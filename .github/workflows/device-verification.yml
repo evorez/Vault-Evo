@@ -8,6 +8,10 @@ name: Android device verification
 # without rebuilding the APK, and so its (longer) runtime does not delay the
 # rolling debug pre-release.
 #
+# The suite is sharded across parallel runners with the runner's own
+# numShards/shardIndex support, so each job stays well inside the job timeout
+# and a single slow flow cannot starve the rest.
+#
 # Free GitHub-hosted runner only; no paid services, no secrets beyond the
 # default GITHUB_TOKEN. See docs/ROADMAP.md for what the suite covers.
 
@@ -37,9 +41,15 @@ concurrency:
 
 jobs:
   emulator:
-    name: Instrumented tests on API 35 emulator
+    name: Instrumented tests on API 35 emulator (shard ${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
+    env:
+      SHARDS: 3
     steps:
       - name: Check out source
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -96,13 +106,17 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save -camera-back none -camera-front none
           script: |
             set -o pipefail
-            ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace 2>&1 | tee device-test.log
+            ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace \
+              -Pandroid.testInstrumentationRunnerArguments.numShards=${{ env.SHARDS }} \
+              -Pandroid.testInstrumentationRunnerArguments.shardIndex=${{ matrix.shard }} \
+              2>&1 | tee device-test.log
 
       - name: Surface device-test failure details
         if: failure()
+        shell: bash
         run: |
           echo "::error title=device-tests::instrumented tests failed — see the device-test-report artifact and annotations below"
           grep -E "FAILED|AssertionError|Exception|Caused by|^e: |There were failing tests|> Task .* FAILED" device-test.log \
@@ -110,28 +124,31 @@ jobs:
               line="${line//'%'/'%25'}"; line="${line//$'\r'/'%0D'}"; line="${line//$'\n'/'%0A'}"
               echo "::error title=device-test::$line"
             done
-          # JUnit XML is generated under build/outputs/androidTest-results; surface
-          # every failing test name + message as its own annotation.
           find app/build/outputs/androidTest-results -name '*.xml' -print 2>/dev/null | while IFS= read -r xml; do
             echo "::group::$xml"
-            cat "$xml" | head -200
+            head -c 20000 "$xml" || true
             echo "::endgroup::"
           done
 
+      # NOTE: `adb logcat -d` blocks forever once the emulator-runner has shut
+      # the device down, which is what previously hung this job past its
+      # timeout. Every adb call here is bounded.
       - name: Collect logcat
         if: always()
+        shell: bash
         run: |
           mkdir -p device-artifacts
-          adb logcat -d > device-artifacts/logcat.txt 2>/dev/null || true
-          adb shell getprop ro.build.version.sdk > device-artifacts/api-level.txt 2>/dev/null || true
+          timeout 45 adb logcat -d > device-artifacts/logcat.txt 2>/dev/null || echo "logcat unavailable after emulator shutdown" > device-artifacts/logcat.txt
+          timeout 20 adb shell getprop ro.build.version.sdk > device-artifacts/api-level.txt 2>/dev/null || true
           cp device-test.log device-artifacts/ 2>/dev/null || true
           cp androidtest-compile.log device-artifacts/ 2>/dev/null || true
+          true
 
       - name: Upload device test reports
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
-          name: evorez-vault-device-test-reports
+          name: evorez-vault-device-test-reports-shard-${{ matrix.shard }}
           path: |
             app/build/reports/androidTests/
             app/build/outputs/androidTest-results/
@@ -146,18 +163,15 @@ jobs:
           SUMMARY="device-artifacts/summary.md"
           mkdir -p device-artifacts
           {
-            echo "## Android device verification (API 35, x86_64)"
+            echo "## Android device verification — shard ${{ matrix.shard }} of ${{ env.SHARDS }} (API 35, x86_64)"
             echo ""
             echo "- Workflow run: \`${{ github.run_id }}\`"
             echo "- Commit: \`${{ github.sha }}\`"
             echo "- Job result: \`${{ job.status }}\`"
             echo ""
-            echo "### Instrumented test results"
-            echo ""
             echo "| Suite | Tests | Failures | Errors | Skipped |"
             echo "| --- | ---: | ---: | ---: | ---: |"
           } > "$SUMMARY"
-          FOUND=0
           find app/build/outputs/androidTest-results -name 'TEST-*.xml' -print 2>/dev/null | sort | while IFS= read -r xml; do
             NAME=$(basename "$xml" .xml | sed 's/^TEST-//')
             TESTS=$(grep -o 'tests="[0-9]*"' "$xml" | head -1 | grep -o '[0-9]*' || echo 0)
@@ -165,16 +179,94 @@ jobs:
             ERRORS=$(grep -o 'errors="[0-9]*"' "$xml" | head -1 | grep -o '[0-9]*' || echo 0)
             SKIPPED=$(grep -o 'skipped="[0-9]*"' "$xml" | head -1 | grep -o '[0-9]*' || echo 0)
             echo "| \`$NAME\` | $TESTS | $FAILS | $ERRORS | $SKIPPED |" >> "$SUMMARY"
-            FOUND=1
           done
           if ! grep -q '^| `' "$SUMMARY"; then
             echo "| (no JUnit XML produced) | 0 | 0 | 0 | 0 |" >> "$SUMMARY"
           fi
+          # Per-test verdicts parsed from the JUnit XML with python, so a failure
+          # is readable from the run page even when the job log is not.
+          echo "" >> "$SUMMARY"
+          echo "### Test verdicts" >> "$SUMMARY"
+          cat > /tmp/verdicts.py <<'PY'
+import glob, xml.etree.ElementTree as ET
+for path in sorted(glob.glob("app/build/outputs/androidTest-results/**/TEST-*.xml", recursive=True)):
+    try:
+        root = ET.parse(path).getroot()
+    except Exception:
+        continue
+    for tc in root.iter("testcase"):
+        name = tc.get("name", "?")
+        cls = tc.get("classname", "?")
+        if tc.find("skipped") is not None:
+            mark = "SKIP"
+        elif tc.find("failure") is not None or tc.find("error") is not None:
+            mark = "FAIL"
+        else:
+            mark = "PASS"
+        print("- `%s` `%s#%s`" % (mark, cls, name))
+PY
+          python3 /tmp/verdicts.py >> "$SUMMARY" 2>/dev/null || true
           {
             echo ""
-            echo "Reports are attached as the \`evorez-vault-device-test-reports\` artifact."
+            echo "Reports are attached as the \`evorez-vault-device-test-reports-shard-${{ matrix.shard }}\` artifact."
             echo ""
             echo "> Note: a run that dies during emulator boot or test execution is a"
             echo "> failure, not a skip. Assertions are never weakened to obtain a green run."
           } >> "$SUMMARY"
           cat "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"
+          cat "$SUMMARY" > device-artifacts/summary.md
+          true
+
+  merge:
+    name: Device verification result
+    needs: emulator
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download shard reports
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          pattern: evorez-vault-device-test-reports-shard-*
+          path: device-reports
+          merge-multiple: false
+
+      - name: Summarise every shard
+        shell: bash
+        run: |
+          set -e
+          {
+            echo "## Android device verification — all shards"
+            echo ""
+            echo "- Workflow run: \`${{ github.run_id }}\`"
+            echo "- Commit: \`${{ github.sha }}\`"
+            echo ""
+            echo "| Shard | Suite | Tests | Failures | Errors | Skipped |"
+            echo "| --- | --- | ---: | ---: | ---: | ---: |"
+          } > summary.md
+          for xml in $(find device-reports -name 'TEST-*.xml' | sort); do
+            shard=$(echo "$xml" | sed -n 's|.*shard-\([0-9]*\)/.*|\1|p')
+            suite=$(basename "$xml" .xml | sed 's/^TEST-//')
+            t=$(grep -o 'tests="[0-9]*"' "$xml" | head -1 | grep -o '[0-9]*' || echo 0)
+            f=$(grep -o 'failures="[0-9]*"' "$xml" | head -1 | grep -o '[0-9]*' || echo 0)
+            e=$(grep -o 'errors="[0-9]*"' "$xml" | head -1 | grep -o '[0-9]*' || echo 0)
+            sk=$(grep -o 'skipped="[0-9]*"' "$xml" | head -1 | grep -o '[0-9]*' || echo 0)
+            echo "| ${shard:-?} | \`$suite\` | $t | $f | $e | $sk |" >> summary.md
+          done
+          {
+            echo ""
+            echo "Full JUnit XML, HTML reports and logcat are in the per-shard artifacts:"
+            echo "\`evorez-vault-device-test-reports-shard-0\`, \`-shard-1\`, \`-shard-2\`."
+          } >> summary.md
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify the job outcome
+        shell: bash
+        run: |
+          # The summariser must not mask a failed shard: this job reports the
+          # true outcome of the matrix so the workflow cannot look green by accident.
+          if [ "${{ needs.emulator.result }}" != "success" ]; then
+            echo "::error title=device-verification::one or more emulator shards failed (${{ needs.emulator.result }})"
+            exit 1
+          fi
+          echo "all emulator shards passed"
