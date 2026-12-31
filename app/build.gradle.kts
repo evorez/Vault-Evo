@@ -35,6 +35,9 @@ android {
         getByName("test") {
             kotlin.srcDirs("src/test/kotlin")
         }
+        getByName("androidTest") {
+            kotlin.srcDirs("src/androidTest/kotlin")
+        }
     }
 
     defaultConfig {

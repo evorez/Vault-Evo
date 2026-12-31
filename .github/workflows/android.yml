@@ -80,6 +80,14 @@ jobs:
             echo "::error title=app-test::$line"
           done
 
+      - name: Compile instrumentation tests
+        id: androidtest
+        if: success()
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebugAndroidTest --no-daemon --console=plain --stacktrace 2>&1 | tee android-test-build.log
+
       - name: Build debug APK
         id: apk
         if: success()
@@ -114,6 +122,7 @@ jobs:
           path: |
             core-test.log
             app-test.log
+            android-test-build.log
             apk-build.log
           if-no-files-found: ignore
           retention-days: 7
