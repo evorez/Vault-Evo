@@ -192,7 +192,7 @@ class EvorezCredentialProviderService : CredentialProviderService() {
     override fun onClearCredentialStateRequest(
         request: ProviderClearCredentialStateRequest,
         cancellationSignal: CancellationSignal,
-        callback: OutcomeReceiver<Void, ClearCredentialException>
+        callback: OutcomeReceiver<Void?, ClearCredentialException>
     ) {
         // The app itself decides what to clear on sign-out; the provider keeps
         // no per-caller state, so there is nothing to clear here.

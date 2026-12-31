@@ -95,9 +95,7 @@ class CredentialResultActivity : Activity() {
             userHandle = asserted.assertion.userHandle,
             origin = origin
         )
-        PendingIntentHandler.setGetCredentialResponse(
-            intent, GetCredentialResponse(PublicKeyCredential(json)), request
-        )
+        PendingIntentHandler.setGetCredentialResponse(intent, GetCredentialResponse(PublicKeyCredential(json)))
         setResult(RESULT_OK, intent)
         finish()
     }
@@ -126,7 +124,7 @@ class CredentialResultActivity : Activity() {
         val nextVault = vault.copy(items = vault.items.map { if (it.id == login.id) updated else it })
         CredentialProviderSupport.persist(this, vaultId, nextVault)
         val credential = PasswordCredential(login.id, login.password)
-        PendingIntentHandler.setGetCredentialResponse(intent, GetCredentialResponse(credential), request)
+        PendingIntentHandler.setGetCredentialResponse(intent, GetCredentialResponse(credential))
         setResult(RESULT_OK, intent)
         finish()
     }
