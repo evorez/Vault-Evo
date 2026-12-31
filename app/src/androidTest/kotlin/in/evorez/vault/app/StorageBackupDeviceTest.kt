@@ -229,9 +229,16 @@ class StorageBackupDeviceTest {
         DeviceTestHarness.awaitText(a, "Export to KeePass")
         DeviceTestHarness.type(a, "KDBX passphrase", KDBX_PASS)
         DeviceTestHarness.click(a, "Export KDBX")
-        val exported = DeviceTestHarness.waitUntil(40_000L) { store().listBackups().any { it.name.endsWith(".kdbx") } }
+        // The KDBX file is written to the backups directory, but listBackups()
+        // only reports the .evorez containers, so look at the directory itself.
+        val exported = DeviceTestHarness.waitUntil(40_000L) {
+            store().backupsDir().listFiles()?.any { it.isFile && it.name.endsWith(".kdbx") } == true
+        }
         assertTrue("KDBX export must write a .kdbx file", exported)
-        val kdbxFile = store().listBackups().first { it.name.endsWith(".kdbx") }
+        val kdbxFile = store().backupsDir().listFiles()!!.first { it.name.endsWith(".kdbx") }
+        // The export hands the file to the system share sheet last; dismiss it so
+        // the rest of the test runs against the app's own UI.
+        DeviceTestHarness.dismissChooserAndResume(a, VaultFlowDeviceTest.SYNTH_PASS)
         val bytes = kdbxFile.readBytes()
         assertTrue("KDBX file must be non-trivial", bytes.size > 100)
 
@@ -387,7 +394,12 @@ class StorageBackupDeviceTest {
         DeviceTestHarness.type(a, "Repeat new passphrase", NEW_PASS)
         DeviceTestHarness.click(a, "Re-key vault")
         DeviceTestHarness.awaitText(a, "Current passphrase is not correct.", 25_000L)
-        assertTrue("a refused re-key must not lock the user out", a.isOnShell())
+        // The user stays on the re-key screen with the vault still unlocked: a
+        // refused re-key must not lock them out or drop the session.
+        assertTrue("the session must still be unlocked", a.vault != null)
+        assertNotNull("the session keys must still be held", a.sessionKeys)
+        assertNotNull("the autofill signal must still be published",
+            `in`.evorez.vault.app.security.DeviceSession.activeVaultId(DeviceTestHarness.appContext))
         assertEquals("Synthetic Rekey Guard", a.vault!!.name)
         assertArrayEquals("the vault file must be byte-identical after a refused re-key", before, store().vaultFile(vaultId).readBytes())
     }
@@ -471,7 +483,7 @@ class StorageBackupDeviceTest {
         // The Developer Vault screen masks secret values instead of showing them.
         DeviceTestHarness.onMain { a.render { a.showDevProject(it, project.id) } }
         DeviceTestHarness.idle()
-        DeviceTestHarness.awaitText(a, "Developer project")
+        DeviceTestHarness.awaitText(a, "DEVELOPER PROJECT")
         assertTrue(DeviceTestHarness.hasText(a, "SYNTHETIC_API_KEY = ••••••••"))
         assertFalse(
             "the dev screen must not print a secret value",

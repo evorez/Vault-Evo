@@ -561,8 +561,9 @@ class AutofillPasskeySessionDeviceTest {
         assertNotNull("the public key must be stored", ref.publicKeyCose)
         assertNotNull("the private key must be stored encrypted", ref.privateKeyPkcs8)
         assertEquals(0, ref.signCount)
-        // The passkey screen lists the relying party and the account.
-        assertTrue(DeviceTestHarness.hasText(a, "example.com"))
+        // The passkey screen lists the relying party (as an upper-cased section
+        // label) and the account.
+        assertTrue(DeviceTestHarness.hasText(a, "EXAMPLE.COM"))
         assertTrue(DeviceTestHarness.hasText(a, "alice@example.invalid · Synthetic Alice"))
 
         // The stored key material must be encrypted at rest.

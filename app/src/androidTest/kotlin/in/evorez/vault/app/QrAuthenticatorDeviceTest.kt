@@ -154,7 +154,7 @@ class QrAuthenticatorDeviceTest {
             DeviceTestHarness.idle()
             assertFalse(
                 "a non-otpauth QR must not open the confirmation screen",
-                DeviceTestHarness.hasText(a, "Add authenticator entry")
+                DeviceTestHarness.hasText(a, "ADD AUTHENTICATOR ENTRY")
             )
             assertNull("no pending QR URI may be left behind", `in`.evorez.vault.app.ui.pendingQrUri)
             assertEquals(0, a.vault!!.items.size)
@@ -192,8 +192,9 @@ class QrAuthenticatorDeviceTest {
         val a = launch()
         DeviceTestHarness.createVaultThroughUi(a, "Synthetic OTP", VaultFlowDeviceTest.SYNTH_PASS)
 
-        // Add an entry manually through the authenticator screen.
-        DeviceTestHarness.click(a, "Security")
+        // Add an entry manually through the authenticator screen. The
+        // Authenticator quick action lives on the Home tab.
+        DeviceTestHarness.click(a, "Home")
         DeviceTestHarness.idle()
         DeviceTestHarness.click(a, "Authenticator")
         DeviceTestHarness.awaitText(a, "One-time codes")
@@ -235,7 +236,7 @@ class QrAuthenticatorDeviceTest {
         val uri = "otpauth://totp/Synthetic:qr-user?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=SyntheticQR"
         DeviceTestHarness.onMain { a.onQrScanned(uri) }
         DeviceTestHarness.idle()
-        DeviceTestHarness.awaitText(a, "Add authenticator entry")
+        DeviceTestHarness.awaitText(a, "ADD AUTHENTICATOR ENTRY")
         assertTrue("confirmation must show the parsed issuer", DeviceTestHarness.hasTextContaining(a, "Issuer: SyntheticQR"))
         assertTrue(DeviceTestHarness.hasTextContaining(a, "Type: TOTP"))
         DeviceTestHarness.click(a, "Add this entry")

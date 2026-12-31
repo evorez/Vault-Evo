@@ -160,7 +160,13 @@ class VaultFlowDeviceTest {
         assertTrue("container must be real bytes", bytes.size > 100)
         val text = String(bytes, Charsets.ISO_8859_1)
         assertFalse("passphrase must never appear in the file", text.contains(SYNTH_PASS))
-        assertFalse("vault name must be inside the encrypted header only (no JSON body leak)", text.contains("Synthetic Personal"))
+        // The vault name is deliberately stored in the clear in the header so the
+        // lock screen can label the vault without the passphrase (see
+        // docs/FORMAT.md, "Header leaks vault name and timestamps in clear text
+        // by design"). What must never leak is item *content*: no JSON body, no
+        // login titles, usernames or passwords.
+        assertFalse("no JSON model body may appear in the file", text.contains("\"items\""))
+        assertFalse("no JSON model body may appear in the file", text.contains("\"logins\""))
     }
 
     @Test

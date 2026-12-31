@@ -236,7 +236,8 @@ class PreferencesBiometricDeviceTest {
         // it is not enabled for this vault.
         DeviceTestHarness.click(a, "Security")
         DeviceTestHarness.idle()
-        assertTrue(DeviceTestHarness.hasText(a, "Biometric unlock"))
+        // The card heading is rendered through Text.label, which upper-cases it.
+        assertTrue(DeviceTestHarness.hasText(a, "BIOMETRIC UNLOCK"))
         assertTrue(DeviceTestHarness.hasText(a, "Not enabled for this vault"))
         // Nothing about the vault's passphrase is surfaced by the card.
         assertFalse(DeviceTestHarness.texts(a).any { it.contains(VaultFlowDeviceTest.SYNTH_PASS) })
@@ -342,7 +343,7 @@ class PreferencesBiometricDeviceTest {
         DeviceTestHarness.foreground(a)
         DeviceTestHarness.idle()
         assertTrue("a queued save must open a confirmation screen",
-            DeviceTestHarness.hasText(a, "Save password"))
+            DeviceTestHarness.hasText(a, "SAVE PASSWORD"))
         assertTrue(DeviceTestHarness.hasText(a, "Autosave Site"))
         assertTrue(DeviceTestHarness.hasText(a, "Destination vault: Synthetic Autosave"))
         // The password has not been written: the login does not exist yet.
@@ -370,7 +371,7 @@ class PreferencesBiometricDeviceTest {
         DeviceTestHarness.background(a)
         DeviceTestHarness.foreground(a)
         DeviceTestHarness.idle()
-        DeviceTestHarness.awaitText(a, "Save password")
+        DeviceTestHarness.awaitText(a, "SAVE PASSWORD")
         assertTrue(DeviceTestHarness.hasText(a, "Save to vault"))
 
         val before = a.vault!!.items.size
@@ -407,7 +408,7 @@ class PreferencesBiometricDeviceTest {
         assertNull("a lock must drop queued saves", PendingSaves.peek())
         DeviceTestHarness.unlockViaUi(a, VaultFlowDeviceTest.SYNTH_PASS)
         assertTrue(DeviceTestHarness.waitUntil(25_000L) { a.isOnShell() })
-        assertFalse("no stale confirmation may appear after a lock", DeviceTestHarness.hasText(a, "Save password"))
+        assertFalse("no stale confirmation may appear after a lock", DeviceTestHarness.hasText(a, "SAVE PASSWORD"))
         assertTrue(a.vault!!.logins().none { it.password == "synthetic-dropped-secret" })
     }
 
