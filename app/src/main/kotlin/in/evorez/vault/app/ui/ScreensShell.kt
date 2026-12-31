@@ -22,6 +22,7 @@ import `in`.evorez.vault.core.model.VaultItem
  */
 fun VaultApp.showShell(frame: FrameLayout) {
     val app = this
+    markOnShell()
     val outer = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setBackgroundColor(Ui.Colors.background)

@@ -81,4 +81,51 @@ internal object FieldSignals {
         val component = structure.activityComponent ?: return null
         return component.packageName?.takeIf { it.isNotBlank() }
     }
+
+    /** The current text in the first password field, or null when unavailable. */
+    fun passwordValue(structure: AssistStructure): String? {
+        val stack = ArrayDeque<AssistStructure.ViewNode>()
+        for (i in 0 until structure.windowNodeCount) {
+            structure.getWindowNodeAt(i).rootViewNode?.let { stack.addLast(it) }
+        }
+        while (stack.isNotEmpty()) {
+            val node = stack.removeLast()
+            for (i in 0 until node.childCount) node.getChildAt(i)?.let { stack.addLast(it) }
+            val hints = hintsOf(node)
+            val cls = (node.className ?: "").lowercase()
+            val isPassword = hints.contains("password") || cls.contains("password")
+            if (isPassword && node.autofillType == android.view.View.AUTOFILL_TYPE_TEXT) {
+                val raw = node.autofillValue
+                if (raw != null && raw.isText) {
+                    return raw.textValue?.toString()
+                }
+            }
+        }
+        return null
+    }
+
+    /** The current text in the first username/email field, or null when unavailable. */
+    fun usernameValue(structure: AssistStructure): String? {
+        val stack = ArrayDeque<AssistStructure.ViewNode>()
+        for (i in 0 until structure.windowNodeCount) {
+            structure.getWindowNodeAt(i).rootViewNode?.let { stack.addLast(it) }
+        }
+        while (stack.isNotEmpty()) {
+            val node = stack.removeLast()
+            for (i in 0 until node.childCount) node.getChildAt(i)?.let { stack.addLast(it) }
+            val hints = hintsOf(node)
+            val cls = (node.className ?: "").lowercase()
+            val isPassword = hints.contains("password") || cls.contains("password")
+            val isUsername = hints.contains("username") || hints.contains("email") ||
+                hints.contains("phone") || hints.contains("user") || cls.contains("email") || hints.contains("login")
+            if (isUsername && !isPassword && node.autofillType == android.view.View.AUTOFILL_TYPE_TEXT) {
+                val raw = node.autofillValue
+                if (raw != null && raw.isText) {
+                    val text = raw.textValue?.toString().orEmpty().trim()
+                    return text.ifEmpty { null }
+                }
+            }
+        }
+        return null
+    }
 }

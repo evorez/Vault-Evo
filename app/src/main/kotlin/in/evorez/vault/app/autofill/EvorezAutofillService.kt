@@ -16,6 +16,7 @@ import `in`.evorez.vault.app.security.DeviceSession
 import `in`.evorez.vault.core.autofill.AutofillPolicy
 import `in`.evorez.vault.core.autofill.Decision
 import `in`.evorez.vault.core.autofill.RequestContext
+import `in`.evorez.vault.core.autofill.SaveRequestPolicy
 import `in`.evorez.vault.core.model.LoginItem
 import `in`.evorez.vault.core.model.Vault
 
@@ -86,9 +87,42 @@ class EvorezAutofillService : AutofillService() {
     }
 
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
-        // Deliberately not implemented: credentials are written only from the
-        // app's own editor, never captured from other applications.
-        callback.onSuccess()
+        try {
+            val structure = request.fillContexts.lastOrNull()?.structure
+            if (structure == null) {
+                callback.onSuccess()
+                return
+            }
+            val vaultId = DeviceSession.activeVaultId(applicationContext)
+            val vault: Vault? = vaultId?.let { AutofillSessionCache.vaultFor(it) }
+            if (vault == null) {
+                callback.onSuccess()
+                return
+            }
+            val password = FieldSignals.passwordValue(structure) ?: run {
+                callback.onSuccess()
+                return
+            }
+            val username = FieldSignals.usernameValue(structure).orEmpty()
+            val ctx: RequestContext = TrustEvidence.buildContext(
+                context = applicationContext,
+                requestPackage = FieldSignals.packageName(structure),
+                webDomains = FieldSignals.webDomains(structure),
+                enabled = AndroidCrypto.autofillEnabled(applicationContext),
+                sessionValid = true,
+                hardwareBacked = DeviceSession.isHardwareBacked(applicationContext),
+                requireHardwareBacked = AndroidCrypto.autofillRequireHardwareBacked(applicationContext)
+            )
+            // Gate with the same origin-trust rules as fill. A refusal simply
+            // drops the save; nothing is ever written without user confirmation.
+            val accepted = SaveRequestPolicy.evaluate(vault, ctx, password, username)
+            if (accepted != null) {
+                PendingSaves.queue(vaultId, accepted)
+            }
+            callback.onSuccess()
+        } catch (t: Throwable) {
+            callback.onSuccess()
+        }
     }
 
     private fun buildResponse(structure: AssistStructure, decision: Decision): FillResponse? {

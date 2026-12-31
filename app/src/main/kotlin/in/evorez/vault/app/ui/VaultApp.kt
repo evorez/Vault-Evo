@@ -66,6 +66,17 @@ open class VaultApp : Activity() {
     /** Current screen renderer. */
     private var screen: (FrameLayout) -> Unit = { showLock(it) }
 
+    /** True when the presented screen is the main tabbed shell. */
+    private var shellShown: Boolean = false
+
+    /** True when the presented screen is the main tabbed shell. */
+    fun isOnShell(): Boolean = shellShown && vault != null
+
+    /** Called by showShell once it has begun rendering the shell. */
+    internal fun markOnShell() {
+        shellShown = true
+    }
+
     // ------------------------------------------------------------- lifecycle
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -120,7 +131,11 @@ open class VaultApp : Activity() {
         super.onResume()
         if (session.onForeground()) {
             handleSessionLocked()
+            return
         }
+        // If the AutofillService queued an origin-verified save while we were
+        // in the background, surface it for explicit confirmation now.
+        runCatching { root?.let { showPendingAutosaveIfAny(it) } }
     }
 
     override fun onDestroy() {
@@ -208,6 +223,7 @@ open class VaultApp : Activity() {
     /** Replaces the whole screen. Always tears down any previous screen's resource. */
     fun render(block: (FrameLayout) -> Unit) {
         val frame = root ?: return
+        shellShown = false
         onTick = null
         onScreenLeave?.let { leave ->
             onScreenLeave = null
@@ -359,6 +375,8 @@ open class VaultApp : Activity() {
         pendingQrUri = null
         pendingQrScanHint = ""
         authenticatorTargetGroup = null
+        // Any queued autosave from the AutofillService dies with the session.
+        clearPendingAutosave()
     }
 
     /**

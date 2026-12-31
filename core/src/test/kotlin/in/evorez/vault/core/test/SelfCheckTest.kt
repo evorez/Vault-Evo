@@ -30,6 +30,7 @@ class SelfCheckTest {
         AuthenticatorOpsTests.register()
         CameraLifecycleTests.register()
         PasswordAutosaveTests.register()
+        SaveRequestPolicyTests.register()
         assertTrue("one or more core checks failed", Check.runAll())
     }
 }
