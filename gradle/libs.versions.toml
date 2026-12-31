@@ -26,7 +26,10 @@ zxing = "3.5.3"
 credentials = "1.5.0"
 
 # KDBX (KeePass 2.x): maintained Kotpass library (MIT), Maven Central.
+# Kotpass's public API exposes okio types, so okio must be on the compile
+# classpath of any module that calls it.
 kotpass = "0.13.0"
+okio = "3.9.0"
 
 # Test
 junit = "4.13.2"
@@ -41,6 +44,7 @@ junit = { module = "junit:junit", version.ref = "junit" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 androidx-credentials = { module = "androidx.credentials:credentials", version.ref = "credentials" }
 kotpass = { module = "app.keemobile:kotpass", version.ref = "kotpass" }
+okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 
 # --- app (Android) ---
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }

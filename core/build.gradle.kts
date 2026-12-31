@@ -24,6 +24,8 @@ dependencies {
     // Maintained KDBX (KeePass 2.x) implementation, Maven Central (MIT).
     // Resolved only in the Gradle/CI build; the sandbox compiles src/builtin.
     implementation(libs.kotpass)
+    // Kotpass exposes okio.ByteString in its public API.
+    implementation(libs.okio)
     testImplementation(libs.junit)
 }
 
