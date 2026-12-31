@@ -148,13 +148,20 @@ jobs:
       - name: Publish rolling pre-release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -e
           FILE=$(find apk -name '*.apk' | head -1)
           echo "APK: $FILE"
           cp "$FILE" evorez-vault-agent2-debug.apk
+          NOTES="Rolling debug APK from CI (Gradle build: ZXing, AndroidX Credential Manager provider, Kotpass KDBX). Debug-signed, not a production release."
           if gh release view ci-latest >/dev/null 2>&1; then
             gh release upload ci-latest evorez-vault-agent2-debug.apk --clobber
           else
-            gh release create ci-latest evorez-vault-agent2-debug.apk               --prerelease               --target "${{ github.sha }}"               --title "CI debug build (latest)"               --notes "Rolling debug APK from CI (Gradle build: ZXing, AndroidX Credential Manager provider, Kotpass KDBX). Debug-signed, not a production release."
+            gh release create ci-latest evorez-vault-agent2-debug.apk \
+              --repo "$GH_REPO" \
+              --prerelease \
+              --target "${{ github.sha }}" \
+              --title "CI debug build (latest)" \
+              --notes "$NOTES"
           fi
