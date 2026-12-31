@@ -71,7 +71,10 @@ class CredentialUnlockActivity : Activity() {
             12.5f, Ui.Colors.textSecondary))
         root.addView(spacer(18f))
 
-        val summary = VaultStore(this).summarise().firstOrNull { it.valid } ?: run {
+        // Prefer the vault the user last opened, falling back to the first valid one.
+        val validSummaries = VaultStore(this).summarise().filter { it.valid }
+        val summary = validSummaries.firstOrNull { it.id == AndroidCrypto.lastVaultId }
+            ?: validSummaries.firstOrNull() ?: run {
             finishWithCancel()
             return
         }
