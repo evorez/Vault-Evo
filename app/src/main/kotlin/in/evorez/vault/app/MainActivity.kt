@@ -8,6 +8,10 @@ import `in`.evorez.vault.app.ui.VaultApp
 import `in`.evorez.vault.app.ui.REQUEST_PICK_BACKUP_ONBOARD
 import `in`.evorez.vault.app.ui.REQUEST_PICK_BACKUP_SETTINGS
 import `in`.evorez.vault.app.ui.REQUEST_PICK_IMPORT
+import `in`.evorez.vault.app.ui.REQUEST_PICK_KDBX
+import `in`.evorez.vault.app.ui.showKdbxImport
+import `in`.evorez.vault.app.ui.pendingKdbxBytes
+import `in`.evorez.vault.app.ui.pendingKdbxName
 import `in`.evorez.vault.app.ui.onBackupPickedForOnboarding
 import `in`.evorez.vault.app.ui.pendingAttachment
 import `in`.evorez.vault.app.ui.pendingAttachmentName
@@ -56,7 +60,7 @@ class MainActivity : VaultApp() {
         // A picker result must never resurrect a locked session: if the vault
         // locked while the picker was open, drop the result and show the lock
         // screen. (Onboarding pickers are the exception: they run locked.)
-        val needsUnlocked = requestCode == REQUEST_PICK_IMPORT ||
+        val needsUnlocked = requestCode == REQUEST_PICK_IMPORT || requestCode == REQUEST_PICK_KDBX ||
             requestCode == REQUEST_PICK_ATTACHMENT || requestCode == REQUEST_PICK_CERT
         if (needsUnlocked && vault == null) {
             render { showLock(it) }
@@ -72,6 +76,13 @@ class MainActivity : VaultApp() {
                 pendingImportBytes = bytes
                 pendingImportName = uri.lastPathSegment ?: "import.csv"
                 render { showImportPreview(it) }
+            }
+            REQUEST_PICK_KDBX -> {
+                val uri = data?.data ?: return
+                val bytes = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() ?: return
+                pendingKdbxBytes = bytes
+                pendingKdbxName = uri.lastPathSegment ?: "database.kdbx"
+                render { showKdbxImport(it) }
             }
             REQUEST_PICK_CERT -> {
                 val uri = data?.data ?: return

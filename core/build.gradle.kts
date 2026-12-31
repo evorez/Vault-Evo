@@ -9,7 +9,10 @@ kotlin {
 
 sourceSets {
     main {
-        kotlin.srcDirs("src/main/kotlin")
+        // src/kdbx is the Kotpass-backed KDBX engine, compiled only here where
+        // app.keemobile:kotpass resolves from Maven Central. The sandbox build
+        // compiles src/builtin instead (the no-library stub).
+        kotlin.srcDirs("src/main/kotlin", "src/kdbx/kotlin")
     }
     test {
         kotlin.srcDirs("src/test/kotlin")
@@ -18,6 +21,9 @@ sourceSets {
 
 dependencies {
     implementation(kotlin("stdlib"))
+    // Maintained KDBX (KeePass 2.x) implementation, Maven Central (MIT).
+    // Resolved only in the Gradle/CI build; the sandbox compiles src/builtin.
+    implementation(libs.kotpass)
     testImplementation(libs.junit)
 }
 

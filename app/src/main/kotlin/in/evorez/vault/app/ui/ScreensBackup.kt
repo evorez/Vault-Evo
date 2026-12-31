@@ -210,10 +210,20 @@ fun VaultApp.showImport(frame: FrameLayout) {
         launchExternalPicker(intent, REQUEST_PICK_IMPORT)
     }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
     col.addView(spacer(10f))
+    col.addView(secondaryButton("Import a KeePass (KDBX) database") {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        @Suppress("DEPRECATION")
+        launchExternalPicker(intent, REQUEST_PICK_KDBX)
+    }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
+    col.addView(spacer(10f))
     col.addView(secondaryButton("Back") { goHome(4) }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
 }
 
 const val REQUEST_PICK_IMPORT = 4301
+const val REQUEST_PICK_KDBX = 4302
 
 var pendingImportBytes: ByteArray? = null
 var pendingImportName: String = ""

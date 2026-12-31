@@ -392,6 +392,10 @@ fun VaultApp.renderSettingsTab(frame: FrameLayout) {
         it.layoutParams = LinearLayout.LayoutParams(-1, -2)
     })
     col.addView(spacer(8f))
+    col.addView(secondaryButton("Export to KeePass (KDBX)") { render { showKdbxExport(it) } }.also {
+        it.layoutParams = LinearLayout.LayoutParams(-1, -2)
+    })
+    col.addView(spacer(8f))
     col.addView(secondaryButton("Import from a file") { render { showImport(it) } }.also {
         it.layoutParams = LinearLayout.LayoutParams(-1, -2)
     })

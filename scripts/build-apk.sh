@@ -41,7 +41,7 @@ APKSIGNER="$TC/apksigner.jar"
 echo "[1/7] collecting sources"
 # The sandbox build has no Maven access, so it compiles the builtin QR engine
 # (src/builtin) instead of the ZXing-backed one (src/zxing).
-find "$ROOT/core/src/main/kotlin" "$ROOT/app/src/main/kotlin" "$ROOT/app/src/builtin/kotlin" -name '*.kt' | sort > "$BUILD/srcs.txt"
+find "$ROOT/core/src/main/kotlin" "$ROOT/core/src/builtin/kotlin" "$ROOT/app/src/main/kotlin" "$ROOT/app/src/builtin/kotlin" -name '*.kt' | sort > "$BUILD/srcs.txt"
 echo "      $(wc -l < "$BUILD/srcs.txt") Kotlin files"
 
 echo "[2/7] compiling with kotlinc"

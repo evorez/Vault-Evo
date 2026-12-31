@@ -23,7 +23,7 @@ BUILD="$(mktemp -d)"
 trap 'rm -rf "$BUILD"' EXIT
 
 echo "[test-core] compiling :core main + test sources"
-find "$ROOT/core/src/main/kotlin" "$ROOT/core/src/test/kotlin" -name '*.kt' ! -name 'SelfCheckTest.kt' > "$BUILD/srcs.txt"
+find "$ROOT/core/src/main/kotlin" "$ROOT/core/src/builtin/kotlin" "$ROOT/core/src/test/kotlin" -name '*.kt' ! -name 'SelfCheckTest.kt' > "$BUILD/srcs.txt"
 "$TC/kotlin-compiler/bin/kotlinc" @"$BUILD/srcs.txt" -d "$BUILD/classes"
 
 echo "[test-core] running host-side suite"
