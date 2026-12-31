@@ -63,6 +63,33 @@
                 android:name="android.autofill"
                 android:resource="@xml/autofill_service" />
         </service>
+
+        <!--
+          Android Credential Manager provider (Phase 3B). Compiled only in the
+          Gradle/CI build, where androidx.credentials is available; the sandbox
+          build strips this block from the manifest because it does not compile
+          the provider classes. It only answers while the vault is unlocked in
+          the app process.
+        -->
+        <service
+            android:name="in.evorez.vault.app.credentials.EvorezCredentialProviderService"
+            android:exported="true"
+            android:label="Evorez Vault"
+            android:permission="android.permission.BIND_CREDENTIAL_PROVIDER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.credentials.CredentialProviderService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.credentials.provider"
+                android:resource="@xml/credential_provider" />
+        </service>
+
+        <activity
+            android:name="in.evorez.vault.app.credentials.CredentialResultActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop" />
     </application>
 
     <!--

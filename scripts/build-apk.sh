@@ -75,7 +75,7 @@ echo "[5/7] linking resources with aapt2"
 # attribute in the manifest itself.  Inject it into a temporary copy so the
 # committed manifest stays AGP-canonical.
 python3 - "$ROOT/app/src/main/AndroidManifest.xml" "$BUILD/AndroidManifest.xml" <<'PYEOF'
-import sys
+import re, sys
 src, dst = sys.argv[1], sys.argv[2]
 text = open(src).read()
 if 'package=' not in text.split('>')[0]:
@@ -84,6 +84,12 @@ if 'package=' not in text.split('>')[0]:
         '<manifest xmlns:android="http://schemas.android.com/apk/res/android"\n    package="in.evorez.vault.agent2">',
         1,
     )
+# The sandbox build compiles src/builtin, not src/credentials, so it does not
+# include the AndroidX Credential Manager provider classes. Strip their manifest
+# blocks so the APK does not advertise a provider that is not compiled in.
+text = re.sub(r'\s*<!--\s*Android Credential Manager provider.*?-->', '', text, flags=re.S)
+text = re.sub(r'\s*<service\s+android:name="in\.evorez\.vault\.app\.credentials\.EvorezCredentialProviderService".*?</service>', '', text, flags=re.S)
+text = re.sub(r'\s*<activity\s+android:name="in\.evorez\.vault\.app\.credentials\.CredentialResultActivity".*?/>', '', text, flags=re.S)
 open(dst, 'w').write(text)
 PYEOF
 

@@ -26,7 +26,11 @@ android {
     // compiled together.
     sourceSets {
         getByName("main") {
-            kotlin.srcDirs("src/main/kotlin", "src/zxing/kotlin")
+            // src/credentials is the AndroidX Credential Manager provider,
+            // compiled only here where androidx.credentials resolves from
+            // Google Maven. The sandbox build compiles src/builtin instead and
+            // strips the provider manifest blocks (scripts/build-apk.sh).
+            kotlin.srcDirs("src/main/kotlin", "src/zxing/kotlin", "src/credentials/kotlin")
         }
         getByName("test") {
             kotlin.srcDirs("src/test/kotlin")
@@ -119,6 +123,9 @@ dependencies {
     // reflection). The sandbox build compiles src/builtin/kotlin instead,
     // which delegates to the project's pure-Kotlin QrDecoder.
     implementation(libs.zxing.core)
+
+    // Official AndroidX Credential Manager provider API (Phase 3B).
+    implementation(libs.androidx.credentials)
 
     // No third-party runtime dependencies are required by the framework UI.
     // The only optional additions for a future release are listed in

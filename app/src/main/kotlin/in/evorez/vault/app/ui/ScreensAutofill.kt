@@ -167,6 +167,24 @@ fun VaultApp.showAutofillSecurity(frame: FrameLayout) {
         }
     }
     col.addView(spacer(20f))
+
+    // Passkeys (Phase 3B)
+    col.addView(Text.label(this, "Passkeys"))
+    col.addView(spacer(8f))
+    col.addView(card(LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        val count = `in`.evorez.vault.core.webauthn.PasskeyOps.all(vault).size
+        addView(Text.title(app, "$count passkey(s) in this vault", 16f))
+        addView(spacer(4f))
+        addView(Text.body(app,
+            "Passkeys sign in to websites without a password. Android offers them through Credential Manager while the vault is unlocked.",
+            12.5f, Ui.Colors.textSecondary))
+        addView(spacer(8f))
+        addView(secondaryButton("Manage passkeys") { render { showPasskeys(it) } }
+            .also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
+    }))
+    col.addView(spacer(16f))
+
     col.addView(secondaryButton("Back") { goHome(3) }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
     col.addView(spacer(24f))
 }

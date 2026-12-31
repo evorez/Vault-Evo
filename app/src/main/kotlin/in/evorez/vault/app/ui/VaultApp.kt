@@ -325,6 +325,7 @@ open class VaultApp : Activity() {
         // time-bounded flag plus an in-memory vault reference; see DeviceSession.
         DeviceSession.publishUnlocked(this, vault.id, AndroidCrypto.isHardwareBacked())
         `in`.evorez.vault.app.autofill.AutofillSessionCache.publish(vault.id, vault)
+        `in`.evorez.vault.app.credentials.SessionKeyCache.publish(vault.id, keys)
         startTicker()
         render { showShell(it) }
     }
@@ -348,6 +349,7 @@ open class VaultApp : Activity() {
         // Any lock path (manual, auto-lock, background) closes autofill too.
         DeviceSession.clear(this)
         `in`.evorez.vault.app.autofill.AutofillSessionCache.clear()
+        `in`.evorez.vault.app.credentials.SessionKeyCache.clear()
         clearTransientSecrets()
     }
 
