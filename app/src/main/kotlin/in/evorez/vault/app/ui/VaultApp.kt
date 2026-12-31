@@ -100,6 +100,12 @@ open class VaultApp : Activity() {
     }
 
     override fun onStop() {
+        // A screen-held resource (camera preview) must not keep running once
+        // the activity is no longer visible, regardless of the lock policy.
+        onScreenLeave?.let { leave ->
+            onScreenLeave = null
+            runCatching { leave() }
+        }
         super.onStop()
         if (session.onBackground()) {
             handleSessionLocked()
@@ -189,11 +195,24 @@ open class VaultApp : Activity() {
     /** Set by screens that render a countdown (authenticator, session timer). */
     var onTick: (() -> Unit)? = null
 
+    /**
+     * Set by a screen that holds a one-shot resource (e.g. the camera preview
+     * in the QR scanner). Runs on every navigation away from that screen and
+     * on a session lock, so the resource is never left running in the
+     * background.
+     */
+    var onScreenLeave: (() -> Unit)? = null
+
     // ------------------------------------------------------------ navigation
 
-    /** Replaces the whole screen. */
+    /** Replaces the whole screen. Always tears down any previous screen's resource. */
     fun render(block: (FrameLayout) -> Unit) {
         val frame = root ?: return
+        onTick = null
+        onScreenLeave?.let { leave ->
+            onScreenLeave = null
+            runCatching { leave() }
+        }
         frame.removeAllViews()
         screen = block
         block(frame)

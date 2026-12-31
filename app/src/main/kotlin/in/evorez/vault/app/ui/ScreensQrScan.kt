@@ -200,6 +200,48 @@ fun VaultApp.showQrScan(frame: FrameLayout, hint: String = "Point the camera at 
     onScreenLeave = { controller.stop() }
 }
 
+/**
+ * Decodes a QR code from a picked image. The bitmap is scaled down to a sane
+ * working size, converted to luminance once, and handed to [QrDecoder]. Returns
+ * null when the image holds no readable QR code.
+ */
+fun VaultApp.decodeQrFromImage(uri: android.net.Uri): String? {
+    val bitmap = try {
+        val opts = android.graphics.BitmapFactory.Options().apply {
+            inJustDecodeBounds = true
+        }
+        contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
+        if (opts.outWidth <= 0 || opts.outHeight <= 0) return null
+        var sample = 1
+        while (opts.outWidth / sample > 1600 || opts.outHeight / sample > 1600) sample *= 2
+        val decodeOpts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+        contentResolver.openInputStream(uri)?.use {
+            android.graphics.BitmapFactory.decodeStream(it, null, decodeOpts)
+        }
+    } catch (t: Throwable) {
+        null
+    } ?: return null
+    return try {
+        val w = bitmap.width
+        val h = bitmap.height
+        val pixels = IntArray(w * h)
+        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+        val gray = IntArray(w * h)
+        for (i in pixels.indices) {
+            val p = pixels[i]
+            val r = (p shr 16) and 0xFF
+            val g = (p shr 8) and 0xFF
+            val b = p and 0xFF
+            gray[i] = (r * 299 + g * 587 + b * 114) / 1000
+        }
+        QrDecoder.decode(gray, w, h)?.text
+    } catch (t: Throwable) {
+        null
+    } finally {
+        bitmap.recycle()
+    }
+}
+
 /** Pending state for the QR flows (process-global, cleared on lock). */
 var pendingQrUri: String? = null
 var pendingQrScanHint: String = ""
@@ -220,6 +262,7 @@ fun VaultApp.onQrScanned(text: String) {
 
 /** Confirmation screen: show what was decoded and require an explicit add. */
 fun VaultApp.showQrConfirm(frame: FrameLayout) {
+    val app = this
     val uri = pendingQrUri ?: run { render { showAuthenticator(it) }; return }
     val parsed = runCatching {
         `in`.evorez.vault.core.otp.AuthenticatorOps.entryFromUri(uri)

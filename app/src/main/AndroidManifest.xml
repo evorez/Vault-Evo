@@ -2,11 +2,22 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-      Evorez Vault requests NO permissions at all in this build:
-      no INTERNET, no storage, no contacts, no location.  The optional
-      Google Drive integration is not present in the Agent 2 build (see
-      docs/ROADMAP.md) precisely so that the manifest can stay permission-free.
+      The only permission in this build is CAMERA, and it is authorised for
+      one purpose only: scanning an otpauth QR code after an explicit tap on
+      "Start camera".  It is requested at the moment of first use, never at
+      launch.  There is no INTERNET, storage, contacts or location permission,
+      and the camera preview is closed on every exit path (see
+      ui/ScreensQrScan.kt).
     -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- The device is not required to have a camera; the app works without one. -->
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
+        android:required="false" />
 
     <application
         android:name="in.evorez.vault.app.EvorezApp"

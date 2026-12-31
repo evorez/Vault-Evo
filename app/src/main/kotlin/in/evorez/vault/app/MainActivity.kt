@@ -20,6 +20,15 @@ import `in`.evorez.vault.app.ui.showLock
 import `in`.evorez.vault.app.ui.pendingCertBytes
 import `in`.evorez.vault.app.ui.pendingDevProjectId
 import `in`.evorez.vault.app.ui.REQUEST_PICK_CERT
+import `in`.evorez.vault.app.ui.REQUEST_PICK_PHOTO_QR
+import `in`.evorez.vault.app.ui.REQUEST_PERMISSION_CAMERA
+import `in`.evorez.vault.app.ui.onQrScanned
+import `in`.evorez.vault.app.ui.pendingQrScanHint
+import `in`.evorez.vault.app.ui.pendingQrUri
+import `in`.evorez.vault.app.ui.showAuthenticator
+import `in`.evorez.vault.app.ui.showQrConfirm
+import `in`.evorez.vault.app.ui.showQrScan
+import `in`.evorez.vault.app.ui.decodeQrFromImage
 import `in`.evorez.vault.app.ui.storeCertificates
 import `in`.evorez.vault.app.ui.showItemEditor
 import `in`.evorez.vault.core.model.Attachment
@@ -103,6 +112,28 @@ class MainActivity : VaultApp() {
                 val id = currentNewItemId ?: "new:file"
                 render { showItemEditor(it, id) }
             }
+            REQUEST_PICK_PHOTO_QR -> {
+                val uri = data?.data ?: return
+                val text = decodeQrFromImage(uri)
+                if (text == null) {
+                    toast("No QR code found in that image")
+                } else {
+                    onQrScanned(text)
+                }
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_PERMISSION_CAMERA) return
+        val granted = grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            // Permission was granted at the moment of use; show the scanner again.
+            render { showQrScan(it, pendingQrScanHint) }
+        } else {
+            toast("Camera permission is needed to scan a QR code")
+            render { showAuthenticator(it) }
         }
     }
 
