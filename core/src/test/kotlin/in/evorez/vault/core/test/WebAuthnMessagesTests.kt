@@ -105,6 +105,14 @@ object WebAuthnMessagesTests {
             Check.truth(PasskeyCrypto.verifyAssertion(cred.publicKeyCose, adBytes, cdBytes, sigBytes))
         }
 
+
+        Check.test("user verification flag reflects whether the user actually verified") {
+            // Assertion authData flag byte (offset 32) must carry UV only when verified.
+            val uv = PasskeyCrypto.authenticatorDataForAssertion("example.com", 1, userPresent = true, userVerified = true)
+            val noUv = PasskeyCrypto.authenticatorDataForAssertion("example.com", 1, userPresent = true, userVerified = false)
+            Check.eq(0x05, uv[32].toInt() and 0xFF, "UP|UV set")
+            Check.eq(0x01, noUv[32].toInt() and 0xFF, "only UP set when not verified")
+        }
         Check.test("b64url is unpadded and round-trips") {
             val bytes = byteArrayOf(1, 2, 3, 4, 5)
             val enc = WebAuthnMessages.b64url(bytes)

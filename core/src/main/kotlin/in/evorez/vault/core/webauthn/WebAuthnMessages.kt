@@ -163,11 +163,13 @@ object WebAuthnMessages {
         options: CreationOptions,
         credential: PasskeyCrypto.Credential,
         origin: String,
-        signCount: Int = 0
+        signCount: Int = 0,
+        userVerified: Boolean = true
     ): String {
         val clientData = clientDataJSON("webauthn.create", options.challenge, origin)
-        // UP | UV | AT (attested credential data included).
-        val flags = 0x01 or 0x04 or 0x40
+        // UP always; UV only when the user actually verified; AT (attested
+        // credential data included).
+        val flags = 0x01 or (if (userVerified) 0x04 else 0) or 0x40
         val att = attestationObject(credential, options.rpId, signCount, flags)
         val credId = b64url(credential.credentialId)
         val sb = StringBuilder()

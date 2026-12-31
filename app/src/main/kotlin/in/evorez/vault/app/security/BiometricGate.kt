@@ -188,6 +188,71 @@ object BiometricGate {
         )
     }
 
+    /**
+     * Confirms the user is present and verified before the Credential Manager
+     * provider signs an assertion or registers a passkey (Phase 3B user
+     * verification).
+     *
+     *  - If a platform biometric prompt is available it is shown, bound to no
+     *    Keystore key (there is no vault-unlock key involved here — the vault is
+     *    already open); success means the user genuinely authenticated.
+     *  - If there is no biometric sensor but the device has a secure lock screen,
+     *    the prompt falls back to the device credential.
+     *  - If the device has neither, [onResult] is called with `false` for
+     *    "verified" so the provider can still proceed (an unlocked vault with no
+     *    screen lock is the user's own device posture) while reporting UV=0.
+     *
+     * Never leaks vault data: this only reports whether the user verified.
+     */
+    fun confirmUser(
+        activity: Activity,
+        title: String,
+        subtitle: String,
+        onResult: (verified: Boolean) -> Unit
+    ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            onResult(false)
+            return
+        }
+        val keyguard = activity.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
+        val deviceSecure = keyguard?.isDeviceSecure == true
+        if (!isAvailable(activity) && !deviceSecure) {
+            onResult(false)
+            return
+        }
+        val biometricsAvailable = isAvailable(activity)
+        val builder = BiometricPrompt.Builder(activity)
+            .setTitle(title)
+            .setSubtitle(subtitle)
+        if (!biometricsAvailable && deviceSecure && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // No biometric sensor: fall back to the device credential. The
+            // platform rejects a negative button combined with device-credential
+            // mode, so none is added here.
+            builder.setDeviceCredentialAllowed(true)
+        } else {
+            builder.setNegativeButton("Cancel", activity.mainExecutor) { _, _ -> onResult(false) }
+        }
+        val prompt = builder.build()
+        val signal = CancellationSignal()
+        prompt.authenticate(
+            signal,
+            activity.mainExecutor,
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                    onResult(true)
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                    onResult(false)
+                }
+
+                override fun onAuthenticationFailed() {
+                    // Non-matching finger: the prompt stays open.
+                }
+            }
+        )
+    }
+
     private fun aadFor(vaultId: String): ByteArray =
         ("evorez.biometric.envelope.v1:" + vaultId).toByteArray(Charsets.UTF_8)
 

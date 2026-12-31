@@ -13,6 +13,7 @@ import androidx.credentials.exceptions.publickeycredential.GetPublicKeyCredentia
 import androidx.credentials.exceptions.domerrors.NotAllowedError
 import androidx.credentials.exceptions.domerrors.SecurityError
 import androidx.credentials.provider.PendingIntentHandler
+import `in`.evorez.vault.app.security.BiometricGate
 import `in`.evorez.vault.core.util.Bytes
 import `in`.evorez.vault.core.webauthn.CredentialProviderPolicy
 import `in`.evorez.vault.core.webauthn.PasskeyOps
@@ -78,8 +79,35 @@ class CredentialResultActivity : Activity() {
             return
         }
 
-        val clientData = WebAuthnMessages.assertionClientData(options, origin!!)
-        val asserted = PasskeyOps.assert(vault, itemId, options.rpId, clientData) ?: run {
+        // Confirm the user before signing, so the assertion's UV flag reflects
+        // a real verification and the relying party cannot get a signature by
+        // silently borrowing an unlocked vault.
+        BiometricGate.confirmUser(
+            activity = this,
+            title = "Sign in to ${options.rpId}",
+            subtitle = "Confirm it is you to use this passkey"
+        ) { verified ->
+            signAssertion(intent, vaultId, vault, itemId, options, origin, verified)
+        }
+    }
+
+    private fun signAssertion(
+        intent: Intent,
+        vaultId: String,
+        vault: `in`.evorez.vault.core.model.Vault,
+        itemId: String,
+        options: WebAuthnMessages.RequestOptions,
+        origin: String?,
+        userVerified: Boolean
+    ) {
+        if (origin == null) {
+            finishWithGetError(intent, GetPublicKeyCredentialDomException(SecurityError(), "untrusted origin"))
+            return
+        }
+        val clientData = WebAuthnMessages.assertionClientData(options, origin)
+        val asserted = PasskeyOps.assert(
+            vault, itemId, options.rpId, clientData, userVerified = userVerified
+        ) ?: run {
             finishWithGetError(intent, GetPublicKeyCredentialDomException(NotAllowedError(), "no passkey"))
             return
         }
@@ -161,12 +189,40 @@ class CredentialResultActivity : Activity() {
             finish()
             return
         }
+        // Confirm the user before creating the passkey, so UV in the attestation
+        // reflects a real verification.
+        BiometricGate.confirmUser(
+            activity = this,
+            title = "Create a passkey for ${options.rpId}",
+            subtitle = "Confirm it is you to save this passkey"
+        ) { verified ->
+            registerPasskey(intent, vaultId, vault, options, origin, verified)
+        }
+    }
+
+    private fun registerPasskey(
+        intent: Intent,
+        vaultId: String,
+        vault: `in`.evorez.vault.core.model.Vault,
+        options: WebAuthnMessages.CreationOptions,
+        origin: String?,
+        userVerified: Boolean
+    ) {
+        if (origin == null) {
+            PendingIntentHandler.setCreateCredentialException(
+                intent, CreatePublicKeyCredentialDomException(SecurityError(), "untrusted origin")
+            )
+            setResult(RESULT_OK, intent)
+            finish()
+            return
+        }
         val registered = PasskeyOps.register(
             vault = vault,
             rp = options.rpId,
             origin = origin,
             userName = options.userName,
-            userDisplayName = options.userDisplayName
+            userDisplayName = options.userDisplayName,
+            userVerified = userVerified
         ) ?: run {
             PendingIntentHandler.setCreateCredentialException(
                 intent, CreatePublicKeyCredentialDomException(NotAllowedError(), "could not register")
@@ -204,7 +260,7 @@ class CredentialResultActivity : Activity() {
             publicKeyCose = cose,
             userHandle = userHandle
         )
-        val json = WebAuthnMessages.registrationResponse(options, cred, origin!!)
+        val json = WebAuthnMessages.registrationResponse(options, cred, origin, userVerified = userVerified)
         PendingIntentHandler.setCreateCredentialResponse(
             intent, CreatePublicKeyCredentialResponse(json)
         )

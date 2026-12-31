@@ -75,7 +75,7 @@ object PasskeyOps {
      * Registers a new passkey for [rp]. Returns the updated vault and the new
      * item. Refuses an invalid relying party or a non-https origin.
      */
-    data class Registered(val vault: Vault, val item: PasskeyItem)
+    data class Registered(val vault: Vault, val item: PasskeyItem, val userVerified: Boolean = true)
 
     fun register(
         vault: Vault,
@@ -83,7 +83,8 @@ object PasskeyOps {
         origin: String?,
         userName: String,
         userDisplayName: String,
-        at: Long = now()
+        at: Long = now(),
+        userVerified: Boolean = true
     ): Registered? {
         val host = canonicalRp(rp) ?: return null
         if (!originAllowed(origin, host)) return null
@@ -112,7 +113,7 @@ object PasskeyOps {
             createdAt = at,
             modifiedAt = at
         )
-        return Registered(vault.copy(items = vault.items + item, modifiedAt = at), item)
+        return Registered(vault.copy(items = vault.items + item, modifiedAt = at), item, userVerified)
     }
 
     /**
@@ -152,7 +153,8 @@ object PasskeyOps {
         itemId: String,
         rp: String,
         clientDataJson: ByteArray,
-        at: Long = now()
+        at: Long = now(),
+        userVerified: Boolean = true
     ): Asserted? {
         val host = canonicalRp(rp) ?: return null
         val item = vault.items.firstOrNull { it.id == itemId } as? PasskeyItem ?: return null
@@ -161,7 +163,9 @@ object PasskeyOps {
         if (ref.privateKeyPkcs8 == null || ref.publicKeyCose == null) return null
         val pkcs8 = Bytes.base64Decode(ref.privateKeyPkcs8)
         val nextCount = ref.signCount + 1
-        val authData = PasskeyCrypto.authenticatorDataForAssertion(ref.relyingParty, nextCount)
+        val authData = PasskeyCrypto.authenticatorDataForAssertion(
+            ref.relyingParty, nextCount, userPresent = true, userVerified = userVerified
+        )
         val signature = PasskeyCrypto.signAssertion(pkcs8, authData, clientDataJson)
         val updatedRef = ref.copy(signCount = nextCount)
         val updatedItem = item.copy(passkey = updatedRef, lastUsedAt = at, modifiedAt = at)
