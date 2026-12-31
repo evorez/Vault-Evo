@@ -1,0 +1,180 @@
+name: Android device verification
+
+# Phase 6 — real Android emulator verification.
+#
+# Runs the instrumented suite on a genuine API 35 x86_64 emulator, so the app
+# is exercised end to end on Android rather than only compiled. This is a
+# separate workflow from the main CI so a device run can be re-triggered
+# without rebuilding the APK, and so its (longer) runtime does not delay the
+# rolling debug pre-release.
+#
+# Free GitHub-hosted runner only; no paid services, no secrets beyond the
+# default GITHUB_TOKEN. See docs/ROADMAP.md for what the suite covers.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - arena/8746a322-vault-evo
+    paths:
+      - app/src/androidTest/**
+      - app/src/main/**
+      - app/src/credentials/**
+      - app/src/zxing/**
+      - app/src/builtin/**
+      - core/src/**
+      - gradle/libs.versions.toml
+      - app/build.gradle.kts
+      - core/build.gradle.kts
+      - .github/workflows/device-verification.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: device-verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    name: Instrumented tests on API 35 emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # GitHub-hosted ubuntu runners ship the Android command-line tools, so we
+      # install only the platforms/build-tools this project compiles against.
+      - name: Prepare Android SDK
+        run: |
+          set -e
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "SDK_ROOT=$SDK_ROOT"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager || true)"; fi
+          echo "SDKMANAGER=$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "platform-tools" 2>&1 | tail -5
+
+      # KVM acceleration makes the x86_64 emulator usable on the free runner.
+      - name: Enable KVM group perms
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The instrumented suite must compile before we boot anything; if it does
+      # not, fail fast with the compiler output instead of after a long boot.
+      - name: Compile instrumentation tests
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebugAndroidTest :app:assembleDebug --no-daemon --console=plain --stacktrace 2>&1 | tee androidtest-compile.log
+
+      - name: Surface compile failure details
+        if: failure()
+        run: |
+          grep -E "^e: |error:|Unresolved|FAILED|Exception|Caused by|What went wrong" androidtest-compile.log | head -120 | while IFS= read -r line; do
+            line="${line//'%'/'%25'}"; line="${line//$'\r'/'%0D'}"; line="${line//$'\n'/'%0A'}"
+            echo "::error title=androidtest-compile::$line"
+          done
+
+      - name: Run instrumented tests on Android emulator
+        id: device
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: |
+            set -o pipefail
+            ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace 2>&1 | tee device-test.log
+
+      - name: Surface device-test failure details
+        if: failure()
+        run: |
+          echo "::error title=device-tests::instrumented tests failed — see the device-test-report artifact and annotations below"
+          grep -E "FAILED|AssertionError|Exception|Caused by|^e: |There were failing tests|> Task .* FAILED" device-test.log \
+            | head -160 | while IFS= read -r line; do
+              line="${line//'%'/'%25'}"; line="${line//$'\r'/'%0D'}"; line="${line//$'\n'/'%0A'}"
+              echo "::error title=device-test::$line"
+            done
+          # JUnit XML is generated under build/outputs/androidTest-results; surface
+          # every failing test name + message as its own annotation.
+          find app/build/outputs/androidTest-results -name '*.xml' -print 2>/dev/null | while IFS= read -r xml; do
+            echo "::group::$xml"
+            cat "$xml" | head -200
+            echo "::endgroup::"
+          done
+
+      - name: Collect logcat
+        if: always()
+        run: |
+          mkdir -p device-artifacts
+          adb logcat -d > device-artifacts/logcat.txt 2>/dev/null || true
+          adb shell getprop ro.build.version.sdk > device-artifacts/api-level.txt 2>/dev/null || true
+          cp device-test.log device-artifacts/ 2>/dev/null || true
+          cp androidtest-compile.log device-artifacts/ 2>/dev/null || true
+
+      - name: Upload device test reports
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: evorez-vault-device-test-reports
+          path: |
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+            device-artifacts/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Publish test summary
+        if: always()
+        shell: bash
+        run: |
+          SUMMARY="device-artifacts/summary.md"
+          mkdir -p device-artifacts
+          {
+            echo "## Android device verification (API 35, x86_64)"
+            echo ""
+            echo "- Workflow run: \`${{ github.run_id }}\`"
+            echo "- Commit: \`${{ github.sha }}\`"
+            echo "- Job result: \`${{ job.status }}\`"
+            echo ""
+            echo "### Instrumented test results"
+            echo ""
+            echo "| Suite | Tests | Failures | Errors | Skipped |"
+            echo "| --- | ---: | ---: | ---: | ---: |"
+          } > "$SUMMARY"
+          FOUND=0
+          find app/build/outputs/androidTest-results -name 'TEST-*.xml' -print 2>/dev/null | sort | while IFS= read -r xml; do
+            NAME=$(basename "$xml" .xml | sed 's/^TEST-//')
+            TESTS=$(grep -o 'tests="[0-9]*"' "$xml" | head -1 | grep -o '[0-9]*' || echo 0)
+            FAILS=$(grep -o 'failures="[0-9]*"' "$xml" | head -1 | grep -o '[0-9]*' || echo 0)
+            ERRORS=$(grep -o 'errors="[0-9]*"' "$xml" | head -1 | grep -o '[0-9]*' || echo 0)
+            SKIPPED=$(grep -o 'skipped="[0-9]*"' "$xml" | head -1 | grep -o '[0-9]*' || echo 0)
+            echo "| \`$NAME\` | $TESTS | $FAILS | $ERRORS | $SKIPPED |" >> "$SUMMARY"
+            FOUND=1
+          done
+          if ! grep -q '^| `' "$SUMMARY"; then
+            echo "| (no JUnit XML produced) | 0 | 0 | 0 | 0 |" >> "$SUMMARY"
+          fi
+          {
+            echo ""
+            echo "Reports are attached as the \`evorez-vault-device-test-reports\` artifact."
+            echo ""
+            echo "> Note: a run that dies during emulator boot or test execution is a"
+            echo "> failure, not a skip. Assertions are never weakened to obtain a green run."
+          } >> "$SUMMARY"
+          cat "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"
