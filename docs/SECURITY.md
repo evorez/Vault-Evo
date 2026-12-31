@@ -117,6 +117,29 @@ no network request is made and no network permission is declared.
 * The audit log is persisted with the vault and replayed into the session on
   unlock, so the activity history survives a lock.
 
+## Authenticator (Phase 2)
+
+* **Camera permission** is the only permission in the manifest and is
+  authorised for one purpose: scanning an otpauth QR code after an explicit tap
+  on "Start camera". It is requested at the moment of first use, the preview is
+  opened only after that tap, and it is closed on every exit path (navigation
+  away from the screen and `onStop`).
+* **QR decoding is done on-device** in pure Kotlin (`core/qr/QrDecoder.kt`):
+  Otsu binarisation, finder-pattern detection, affine sampling, format/version
+  BCH correction and Reed–Solomon error correction. No scanner library is
+  linked in and no image or decoded content leaves the device.
+* **A scanned otpauth URI is never added automatically.** It is shown on a
+  confirmation screen with its issuer, type, digits, period and algorithm; only
+  an explicit "Add this entry" stores it.
+* **OTP QR display** (`Show QR`) is behind an explicit confirmation because the
+  QR contains the secret.
+* **Authenticator export** is encrypted with a passphrase the user chooses,
+  using the same `.evrx` container construction as the vault
+  (`VaultCodec.sealWithPayload`); the plaintext document never touches disk
+  unencrypted.
+* **HOTP counters advance** after a code is copied, so a used code is not
+  offered again.
+
 ## Explicit non-goals / limitations
 
 * No custom cryptographic algorithm is invented; every primitive is a published
