@@ -112,13 +112,11 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: |
-            set -o pipefail
-            echo "emulator-script-started $(date -u +%FT%TZ) shard=${{ matrix.shard }}" > device-script-started.txt
-            ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace \
-              -Pandroid.testInstrumentationRunnerArguments.numShards=${{ env.SHARDS }} \
-              -Pandroid.testInstrumentationRunnerArguments.shardIndex=${{ matrix.shard }} \
-              2>&1 | tee device-test.log
+          # The runner executes `script` under /bin/sh (dash on the hosted
+          # runners). dash aborts on `set -o pipefail` and drops backslash
+          # continuations, so a multi-line inline script silently never started
+          # gradle. Run one bash command that does the work instead.
+          script: bash scripts/run-device-tests.sh ${{ matrix.shard }} ${{ env.SHARDS }}
 
       - name: Surface device-test failure details
         if: failure()
@@ -156,6 +154,7 @@ jobs:
           timeout 45 adb logcat -d > device-artifacts/logcat.txt 2>/dev/null || echo "logcat unavailable after emulator shutdown" > device-artifacts/logcat.txt
           timeout 20 adb shell getprop ro.build.version.sdk > device-artifacts/api-level.txt 2>/dev/null || true
           cp device-test.log device-artifacts/ 2>/dev/null || true
+          cp device-test.status device-artifacts/ 2>/dev/null || true
           cp androidtest-compile.log device-artifacts/ 2>/dev/null || true
           true
 
