@@ -1,9 +1,9 @@
 # Third-party data and licences
 
 Evorez Vault is written from scratch and depends on no AndroidX, Google Play
-Services or network library at runtime. The only third-party artefact
-redistributed inside the app is a public-suffix data file. Its licence and
-provenance are recorded here.
+Services or network library at runtime. Third-party artefacts redistributed
+inside the app: a public-suffix data file and (in the Gradle/CI build) the ZXing
+QR decoder. Their licences and provenance are recorded here.
 
 ## Public Suffix List (PSL)
 
@@ -43,6 +43,22 @@ The build uses a Kotlin compiler, an Android SDK `android.jar` (API 34), `d8`,
 inside the APK. Their provenance and checksums are recorded in the build
 notes/scripts; the canonical build is the Gradle wrapper pinned in
 `gradle/wrapper/gradle-wrapper.properties`, running on GitHub Actions.
+
+## ZXing core (QR decoder)
+
+| Field | Value |
+|---|---|
+| Coordinate | `com.google.zxing:core:3.5.3` |
+| Licence | Apache License 2.0 |
+| Source | <https://github.com/zxing/zxing> |
+| Used by | `app/.../qr/QrDecoderBridge.kt` — preferred QR decoder at runtime |
+
+ZXing core is a pure-JVM library with no Android dependency. It is pulled in by
+Gradle in CI (`app/build.gradle.kts` → `libs.zxing.core`). The sandbox build
+(`scripts/build-apk.sh`) cannot reach Maven, so that build compiles without the
+jar and the app falls back to its own pure-Kotlin `QrDecoder`; the bridge
+detects at runtime which decoder is available. Only the QR decoder is used
+(scanning + reading), and no image data leaves the device either way.
 
 ## What is deliberately absent
 

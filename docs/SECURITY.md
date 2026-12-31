@@ -124,7 +124,9 @@ no network request is made and no network permission is declared.
   on "Start camera". It is requested at the moment of first use, the preview is
   opened only after that tap, and it is closed on every exit path (navigation
   away from the screen and `onStop`).
-* **QR decoding is done on-device** in pure Kotlin (`core/qr/QrDecoder.kt`):
+* **QR decoding is done on-device.** In the Gradle/CI build the maintained ZXing
+  core decoder is preferred (`app/qr/QrDecoderBridge.kt`); the sandbox build
+  uses the pure-Kotlin decoder (`core/qr/QrDecoder.kt`):
   Otsu binarisation, finder-pattern detection, affine sampling, format/version
   BCH correction and Reed–Solomon error correction. No scanner library is
   linked in and no image or decoded content leaves the device.

@@ -79,10 +79,10 @@ adb install -r artifacts/evorez-vault-agent2-debug.apk
 
 ## What this build does not include
 
-See `docs/ROADMAP.md` for the full status table. Headline gaps: AutofillService
-/ Credential Manager / passkey provider (needs AndroidX + Play services
-libraries that cannot be resolved here), QR camera scanning, and Google Drive
-backup (intentionally absent so the manifest stays permission-free).
+See `docs/ROADMAP.md` for the full status table. Headline gaps: the Credential
+Manager / passkey provider (needs AndroidX + Play services libraries that cannot
+be resolved here) and Google Drive backup (intentionally absent to avoid an
+INTERNET permission).
 
 Biometric convenience unlock **is** wired: enable it from Security after a
 passphrase unlock, and the lock screen offers *Unlock with biometrics*. The
@@ -90,9 +90,15 @@ derived session keys are wrapped by an auth-required Android Keystore key; the
 passphrase is never stored. See `docs/SECURITY.md`.
 
 A framework-only **AutofillService** is included (no AndroidX, no Play services,
-still zero permissions): after selecting *Evorez Vault* in Android's autofill
+no extra permissions): after selecting *Evorez Vault* in Android's autofill
 settings, matching logins are offered in other apps/browsers only while the vault
 is unlocked in the app. The in-app switch is in the Security tab.
+
+The authenticator supports TOTP/HOTP/Steam, QR scanning from the camera
+(permission requested at point of use), QR import from a picked image, manual
+entry, groups, an explicit "Show QR" to move an entry to another device, and an
+encrypted export. CAMERA is the only permission in the manifest and is used
+solely for the user-initiated QR scan.
 
 Developer-vault keystores *are* inspected now: PEM/DER/PKCS#12/JKS metadata
 (CN, issuer, validity, SHA-256/SHA-1 fingerprints) is parsed in `core/cert` and
