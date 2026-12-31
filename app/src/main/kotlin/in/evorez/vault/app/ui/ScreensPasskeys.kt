@@ -76,6 +76,23 @@ fun VaultApp.showPasskeys(frame: FrameLayout) {
         }
     }
     col.addView(spacer(12f))
+    col.addView(Text.body(
+        this,
+        "To make Evorez Vault the system autofill / credential provider, enable it in Android's credential manager settings.",
+        11.5f, Ui.Colors.textTertiary))
+    col.addView(spacer(6f))
+    col.addView(secondaryButton("Open Android credential settings") {
+        try {
+            startActivity(android.content.Intent("android.settings.CREDENTIAL_PROVIDER"))
+        } catch (t: Throwable) {
+            try {
+                startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS))
+            } catch (t2: Throwable) {
+                toast("Open Settings > Passwords & accounts > Credential manager")
+            }
+        }
+    }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
+    col.addView(spacer(8f))
     col.addView(secondaryButton("Back to security") { render { showAutofillSecurity(it) } }
         .also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
 }
