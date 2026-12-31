@@ -13,6 +13,8 @@ concurrency:
 
 permissions:
   contents: read
+  # Needed only by the rolling pre-release job that attaches the debug APK.
+  # (A debug build, not a production release; no signing secret for it.)
 
 jobs:
   build:
@@ -126,3 +128,33 @@ jobs:
             app/build/reports/tests/testDebugUnitTest
           if-no-files-found: ignore
           retention-days: 7
+
+  # Publishes the CI-built debug APK (the Gradle build: ZXing, AndroidX
+  # Credential Manager provider, Kotpass KDBX) as a rolling pre-release asset so
+  # it can be downloaded without signing in to GitHub. This is a debug build —
+  # not a production release or a signed distribution.
+  pre-release:
+    name: Rolling debug pre-release
+    needs: build
+    if: success() && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: evorez-vault-agent2-debug
+          path: apk
+      - name: Publish rolling pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          FILE=$(find apk -name '*.apk' | head -1)
+          echo "APK: $FILE"
+          cp "$FILE" evorez-vault-agent2-debug.apk
+          if gh release view ci-latest >/dev/null 2>&1; then
+            gh release upload ci-latest evorez-vault-agent2-debug.apk --clobber
+          else
+            gh release create ci-latest evorez-vault-agent2-debug.apk               --prerelease               --target "${{ github.sha }}"               --title "CI debug build (latest)"               --notes "Rolling debug APK from CI (Gradle build: ZXing, AndroidX Credential Manager provider, Kotpass KDBX). Debug-signed, not a production release."
+          fi
