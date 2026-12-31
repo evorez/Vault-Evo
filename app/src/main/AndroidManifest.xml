@@ -90,6 +90,12 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true"
             android:launchMode="singleTop" />
+
+        <activity
+            android:name="in.evorez.vault.app.credentials.CredentialUnlockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop" />
     </application>
 
     <!--

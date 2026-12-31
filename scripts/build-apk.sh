@@ -90,6 +90,7 @@ if 'package=' not in text.split('>')[0]:
 text = re.sub(r'\s*<!--\s*Android Credential Manager provider.*?-->', '', text, flags=re.S)
 text = re.sub(r'\s*<service\s+android:name="in\.evorez\.vault\.app\.credentials\.EvorezCredentialProviderService".*?</service>', '', text, flags=re.S)
 text = re.sub(r'\s*<activity\s+android:name="in\.evorez\.vault\.app\.credentials\.CredentialResultActivity".*?/>', '', text, flags=re.S)
+text = re.sub(r'\s*<activity\s+android:name="in\.evorez\.vault\.app\.credentials\.CredentialUnlockActivity".*?/>', '', text, flags=re.S)
 open(dst, 'w').write(text)
 PYEOF
 

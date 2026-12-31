@@ -59,72 +59,9 @@ class EvorezCredentialProviderService : CredentialProviderService() {
                 callback.onResult(lockedResponse())
                 return
             }
-            val (_, vault) = unlocked
-            val builder = BeginGetCredentialResponse.Builder()
-            var added = 0
-
-            for (option in request.beginGetCredentialOptions) {
-                when (option) {
-                    is BeginGetPublicKeyCredentialOption -> {
-                        val origin = originOf(request.callingAppInfo, option.candidateQueryData)
-                        val parsed = WebAuthnMessages.parseRequestOptions(option.requestJson, origin)
-                        val rp = parsed?.rpId ?: continue
-                        val entries = CredentialProviderPolicy.passkeyEntries(vault, rp, origin)
-                        for (entry in entries) {
-                            val item = CredentialProviderPolicy.passkeyFor(vault, entry.itemId) ?: continue
-                            val intent = CredentialResultActivity.intentForGet(
-                                this, item.id, rp, option.requestJson, origin, option.id
-                            )
-                            val pi = PendingIntent.getActivity(
-                                this, item.id.hashCode(), intent,
-                                PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-                            )
-                            val credentialEntry = PublicKeyCredentialEntry.Builder(
-                                this,
-                                item.passkey?.userName?.ifBlank { item.title } ?: item.title,
-                                pi,
-                                option
-                            ).setDisplayName(item.passkey?.userDisplayName ?: item.title)
-                                .build()
-                            builder.addCredentialEntry(credentialEntry)
-                            added++
-                        }
-                    }
-                    is BeginGetPasswordOption -> {
-                        // Password requests do not carry a JSON RP; the origin
-                        // (when the caller is a privileged browser) or the
-                        // calling package identify the site.
-                        val origin = originOf(request.callingAppInfo, option.candidateQueryData)
-                        val rp = CredentialProviderPolicy.rpFor(origin) ?: continue
-                        val entries = CredentialProviderPolicy.passwordEntries(vault, rp, origin)
-                        for (entry in entries) {
-                            val login = CredentialProviderPolicy.loginFor(vault, entry.itemId) ?: continue
-                            val intent = CredentialResultActivity.intentForPasswordGet(this, login.id, rp, origin, option.id)
-                            val pi = PendingIntent.getActivity(
-                                this, login.id.hashCode(), intent,
-                                PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-                            )
-                            val credentialEntry = PasswordCredentialEntry.Builder(
-                                this,
-                                login.username.ifEmpty { login.email }.ifEmpty { login.title },
-                                pi,
-                                option
-                            ).setDisplayName(login.title).build()
-                            builder.addCredentialEntry(credentialEntry)
-                            added++
-                        }
-                    }
-                }
-            }
-            if (added == 0) {
-                // Nothing matched: return an empty response (the system treats
-                // this as "provider had no credentials", not an error).
-                callback.onResult(BeginGetCredentialResponse.Builder().build())
-            } else {
-                callback.onResult(builder.build())
-            }
+            callback.onResult(GetResponseBuilder.build(this, request, unlocked.second))
         } catch (t: Throwable) {
-            callback.onResult(lockedResponse())
+            callback.onResult(BeginGetCredentialResponse.Builder().build())
         }
     }
 
@@ -199,10 +136,15 @@ class EvorezCredentialProviderService : CredentialProviderService() {
         callback.onResult(null)
     }
 
-    /** Offers an "unlock" authentication action while the vault is locked. */
+    /**
+     * Offers an "unlock" authentication action while the vault is locked. The
+     * pending intent fires [CredentialUnlockActivity], which asks for the
+     * passphrase and, once the vault opens, builds the real credential entries
+     * from the begin request the system attaches to that intent.
+     */
     private fun lockedResponse(): BeginGetCredentialResponse {
-        val intent = Intent(this, `in`.evorez.vault.app.MainActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val intent = Intent(this, CredentialUnlockActivity::class.java).apply {
+            action = CredentialUnlockActivity.ACTION_UNLOCK
         }
         val pi = PendingIntent.getActivity(
             this, 4701, intent,
