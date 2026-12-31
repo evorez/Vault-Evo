@@ -34,6 +34,7 @@ class SelfCheckTest {
         PasskeyCryptoTests.register()
         PasskeyOpsTests.register()
         CredentialProviderPolicyTests.register()
+        WebAuthnMessagesTests.register()
         assertTrue("one or more core checks failed", Check.runAll())
     }
 }

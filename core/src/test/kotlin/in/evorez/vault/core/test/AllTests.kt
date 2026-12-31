@@ -32,6 +32,7 @@ object AllTests {
         PasskeyCryptoTests.register()
         PasskeyOpsTests.register()
         CredentialProviderPolicyTests.register()
+        WebAuthnMessagesTests.register()
 
         val ok = Check.runAll()
         if (!ok) kotlin.system.exitProcess(1)
