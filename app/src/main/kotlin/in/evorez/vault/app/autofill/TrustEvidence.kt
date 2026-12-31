@@ -55,20 +55,42 @@ internal object TrustEvidence {
         }
     }
 
-    /** Package names the system reports as the current default browser. */
+    /**
+     * Package names the system reports as the current default browser.
+     *
+     * `RoleManager.getRoleHolders` is not public API on every compile SDK, so
+     * it is called through reflection and the method may be absent.  If the
+     * role service is unavailable the browser intent resolution is used as a
+     * fallback.  Fails closed to an empty set on any error.
+     */
     fun browserRoleHolders(context: Context): Set<String> {
-        return try {
+        try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val rm = context.getSystemService(Context.ROLE_SERVICE) as? android.app.role.RoleManager ?: return emptySet()
-                if (!rm.isRoleAvailable(android.app.role.RoleManager.ROLE_BROWSER)) return emptySet()
-                rm.getRoleHolders(android.app.role.RoleManager.ROLE_BROWSER).toSet()
-            } else {
-                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com"))
-                val resolved = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
-                setOfNotNull(resolved?.activityInfo?.packageName)
+                val rm = context.getSystemService(Context.ROLE_SERVICE) ?: return emptySet()
+                val roleManagerClass = Class.forName("android.app.role.RoleManager")
+                val roleBrowser = runCatching {
+                    roleManagerClass.getField("ROLE_BROWSER").get(null) as String
+                }.getOrNull() ?: "android.app.role.BROWSER"
+                val available = runCatching {
+                    roleManagerClass.getMethod("isRoleAvailable", String::class.java)
+                        .invoke(rm, roleBrowser) as? Boolean
+                }.getOrNull() ?: false
+                if (!available) return emptySet()
+                val holders = runCatching {
+                    roleManagerClass.getMethod("getRoleHolders", String::class.java)
+                        .invoke(rm, roleBrowser) as? List<*>
+                }.getOrNull()
+                if (holders != null) return holders.filterIsInstance<String>().toSet()
+                // Fall through to the intent-based check when the method is absent.
             }
+            val intent = android.content.Intent(
+                android.content.Intent.ACTION_VIEW,
+                android.net.Uri.parse("https://example.com")
+            )
+            val resolved = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            return setOfNotNull(resolved?.activityInfo?.packageName)
         } catch (t: Throwable) {
-            emptySet()
+            return emptySet()
         }
     }
 
