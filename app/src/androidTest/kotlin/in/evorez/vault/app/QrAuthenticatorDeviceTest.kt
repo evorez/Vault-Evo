@@ -203,12 +203,16 @@ class QrAuthenticatorDeviceTest {
         DeviceTestHarness.type(a, "Label (e.g. alice@example.com)", "alice@example.invalid")
         DeviceTestHarness.type(a, "Issuer (e.g. GitHub)", "Synthetic")
         DeviceTestHarness.type(a, "Secret (base32)", "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
+        // The RFC 6238 SHA-1 test vector is the 8-digit code 94287082, so ask
+        // for 8 digits explicitly (the form defaults to 6).
+        DeviceTestHarness.type(a, "Digits (6-8)", "8")
         DeviceTestHarness.click(a, "Add entry")
         DeviceTestHarness.idle()
 
         val item = a.vault!!.items.filterIsInstance<TotpItem>().firstOrNull { it.issuer == "Synthetic" }
         assertNotNull("authenticator entry must be saved", item)
         assertEquals("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", item!!.secret)
+        assertEquals(8, item.digits)
         // The RFC 6238 SHA-1 test vector: at T=59 seconds the code is 94287082.
         assertEquals("94287082", AuthenticatorOps.codeFor(item, 59L))
 
