@@ -79,10 +79,17 @@ adb install -r artifacts/evorez-vault-agent2-debug.apk
 
 ## What this build does not include
 
-See `docs/ROADMAP.md` for the full status table. Headline gaps: the Credential
-Manager / passkey provider (needs AndroidX + Play services libraries that cannot
-be resolved here) and Google Drive backup (intentionally absent to avoid an
-INTERNET permission).
+See `docs/ROADMAP.md` for the full status table. Headline gap: Google Drive
+backup (intentionally absent to avoid an INTERNET permission).
+
+A genuine Android **Credential Manager provider** is included (Phase 3B): a
+`CredentialProviderService` over the official `androidx.credentials` library
+that stores passkeys and passwords in the encrypted vault, with origin gating,
+a locked-vault unlock flow, biometric/device-credential user verification,
+account selection and credential management/deletion in the app. It compiles in
+the Gradle/CI build (`app/src/credentials`); the sandbox build strips the
+provider from its manifest because it cannot resolve AndroidX. On-device
+verification of the provider flow is still required.
 
 Biometric convenience unlock **is** wired: enable it from Security after a
 passphrase unlock, and the lock screen offers *Unlock with biometrics*. The
@@ -102,9 +109,12 @@ solely for the user-initiated QR scan.
 
 Developer-vault keystores *are* inspected now: PEM/DER/PKCS#12/JKS metadata
 (CN, issuer, validity, SHA-256/SHA-1 fingerprints) is parsed in `core/cert` and
-shown in the dev-project detail screen. KDBX 4 read-only import was evaluated
-and deliberately **not** shipped — see `docs/FORMAT.md` §"KDBX 4" for why
-(Argon2 + Twofish + ChaCha20 would all have to be hand-written here).
+shown in the dev-project detail screen. KDBX (KeePass 2.x) import **and** export
+now ship through the maintained **Kotpass** library (`app.keemobile:kotpass`,
+MIT, Maven Central): the Gradle/CI build compiles the real engine in
+`core/src/kdbx`, while the restricted sandbox build compiles a stub that reports
+KDBX unavailable. EVRX remains the on-disk format — KDBX is an interoperability
+layer, not a second storage format, and no KDBX cryptography is hand-written.
 
 ## Honest limitations
 
