@@ -24,6 +24,7 @@ class SelfCheckTest {
         CertificateTests.register()
         BiometricEnvelopeTests.register()
         AutofillPolicyTests.register()
+        DigitalAssetLinksTests.register()
         assertTrue("one or more core checks failed", Check.runAll())
     }
 }

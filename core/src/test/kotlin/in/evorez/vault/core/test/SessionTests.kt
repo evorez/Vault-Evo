@@ -126,6 +126,106 @@ object SessionTests {
             Check.truth(presets.zipWithNext().all { (a, b) -> a.second < b.second })
         }
 
+        // ------------------------------------------- hardening (Phase 1 review)
+        Check.test("an unlocked session expires at the absolute lifetime cap even with activity") {
+            var now = 0L
+            val s = SessionManager { now }
+            s.autoLockTimeoutMillis = 60_000L
+            s.maxSessionMillis = 120_000L
+            s.unlock(vault())
+            now = 50_000L
+            s.touch()
+            now = 100_000L
+            Check.truth(!s.tick(), "within lifetime and recently active")
+            Check.truth(s.tick() == false)
+            now = 121_000L
+            s.touch() // even touching the screen cannot extend past the cap
+            Check.truth(s.tick(), "past the absolute lifetime the session must lock")
+            Check.eq(SessionManager.State.LOCKED, s.state)
+            Check.eq(SessionManager.LockReason.MAX_LIFETIME, s.lastLockReason)
+        }
+
+        Check.test("lock records why it happened") {
+            var now = 0L
+            val s = SessionManager { now }
+            s.autoLockTimeoutMillis = 10_000L
+            s.unlock(vault())
+            now = 10_000L
+            Check.truth(s.tick())
+            Check.eq(SessionManager.LockReason.IDLE_TIMEOUT, s.lastLockReason)
+            s.unlock(vault())
+            s.lock()
+            Check.eq(SessionManager.LockReason.MANUAL, s.lastLockReason)
+            s.unlock(vault())
+            Check.eq(SessionManager.LockReason.NONE, s.lastLockReason)
+        }
+
+        Check.test("onForeground enforces expiry that elapsed while stopped (ticker was not running)") {
+            var now = 0L
+            val s = SessionManager { now }
+            s.autoLockTimeoutMillis = 60_000L
+            s.lockOnBackground = false
+            s.unlock(vault())
+            now = 200_000L // device slept / app stayed stopped
+            Check.truth(s.onForeground(), "onResume must lock a session that expired while stopped")
+            Check.eq(SessionManager.State.LOCKED, s.state)
+            Check.eq(SessionManager.LockReason.IDLE_TIMEOUT, s.lastLockReason)
+        }
+
+        Check.test("onForeground keeps a live session and is a no-op when locked") {
+            var now = 0L
+            val s = SessionManager { now }
+            s.autoLockTimeoutMillis = 60_000L
+            Check.truth(!s.onForeground())
+            s.unlock(vault())
+            now = 30_000L
+            Check.truth(!s.onForeground())
+            Check.eq(SessionManager.State.UNLOCKED, s.state)
+        }
+
+        Check.test("lock-on-background stays suspended across a system picker but expiry still applies") {
+            var now = 0L
+            val s = SessionManager { now }
+            s.lockOnBackground = true
+            s.autoLockTimeoutMillis = 60_000L
+            s.unlock(vault())
+            s.beginExternalPicker()
+            now = 5_000L
+            Check.truth(!s.onBackground(), "a picker we launched must not lock the vault")
+            Check.eq(SessionManager.State.UNLOCKED, s.state)
+            s.endExternalPicker()
+            // Expired during the picker: still locks.
+            now = 70_000L
+            s.beginExternalPicker()
+            Check.truth(s.onBackground(), "an expired session locks even during a picker")
+            Check.eq(SessionManager.State.LOCKED, s.state)
+        }
+
+        Check.test("after returning from a picker, a genuine background locks as usual") {
+            var now = 0L
+            val s = SessionManager { now }
+            s.lockOnBackground = true
+            s.autoLockTimeoutMillis = 60_000L
+            s.unlock(vault())
+            s.beginExternalPicker()
+            s.endExternalPicker()
+            now = 5_000L
+            Check.truth(s.onBackground())
+            Check.eq(SessionManager.LockReason.BACKGROUND, s.lastLockReason)
+        }
+
+        Check.test("millisUntilLock respects both the idle timeout and the lifetime cap") {
+            var now = 0L
+            val s = SessionManager { now }
+            s.autoLockTimeoutMillis = 300_000L
+            s.maxSessionMillis = 100_000L
+            s.unlock(vault())
+            Check.eq(100_000L, s.millisUntilLock(), "the lifetime cap is the sooner bound")
+            now = 90_000L
+            s.touch()
+            Check.eq(10_000L, s.millisUntilLock())
+        }
+
         // --------------------------------------------------------- clipboard
         Check.test("clipboard guard clears a copied secret after the timeout") {
             var now = 0L

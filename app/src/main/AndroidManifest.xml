@@ -53,4 +53,38 @@
                 android:resource="@xml/autofill_service" />
         </service>
     </application>
+
+    <!--
+      Package visibility (Android 11+).  Verifying the signing identity of the
+      app being autofilled requires PackageManager.getPackageInfo() for another
+      package, and autofill is NOT on the automatic-visibility list.  Without a
+      <queries> entry that call throws NameNotFoundException and every
+      app-specific autofill request would be refused.
+
+      This asks for NO permission (unlike QUERY_ALL_PACKAGES).  It only makes
+      launchable apps - the very apps a user can open and be autofilled in -
+      and the browsers we verify by role discoverable, which is exactly the set
+      the autofill trust checks need.  Web-view autofill additionally verifies
+      the browser by RoleManager role plus a user-pinned certificate.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+        <!-- Needed to verify a login's recorded browser certificate. -->
+        <package android:name="com.android.chrome" />
+        <package android:name="org.mozilla.firefox" />
+        <package android:name="com.brave.browser" />
+        <package android:name="com.microsoft.emmx" />
+        <package android:name="com.sec.android.app.sbrowser" />
+        <package android:name="com.duckduckgo.mobile.android" />
+        <package android:name="org.chromium.chrome" />
+        <package android:name="com.google.android.apps.chrome" />
+    </queries>
 </manifest>

@@ -135,6 +135,23 @@ data class PasskeyRef(
     val createdAt: Long = 0L
 )
 
+/**
+ * Trust pin between a saved login and a native Android application.
+ *
+ * `packageName` alone is NOT identity: any app can claim any package name
+ * when sideloaded.  A binding therefore records the SHA-256 fingerprints of
+ * the signing certificates observed when the user linked the app, and autofill
+ * only serves the login while the caller's certificates still match.  A
+ * rebuilt/updated app with the same signing key keeps working; a different key
+ * (or a fake package) stops matching and the user is asked to re-confirm.
+ */
+data class AppBinding(
+    val packageName: String,
+    val certificateSha256: List<String>,
+    val displayName: String? = null,
+    val verifiedAt: Long = 0L
+)
+
 // ---------------------------------------------------------------------- items
 
 sealed class VaultItem {
@@ -182,6 +199,8 @@ data class LoginItem(
     val password: String = "",
     val urls: List<String> = emptyList(),
     val packageName: String? = null,
+    /** Certificate-pinned app links used by the AutofillService. */
+    val appBindings: List<AppBinding> = emptyList(),
     val passkeyId: String? = null,
     val totpSecret: String? = null,
     val recoveryCodes: List<String> = emptyList(),

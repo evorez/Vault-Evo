@@ -55,12 +55,26 @@ internal object FieldSignals {
 
     fun usernameField(structure: AssistStructure): Field? = collect(structure, 40).firstOrNull { it.isUsername && !it.isPassword }
 
-    fun webDomain(structure: AssistStructure): String? {
+    /**
+     * Every distinct web domain reported by a WebView node in the request.
+     * Zero domains means a native-app form; more than one is treated as
+     * ambiguous by [in`.evorez.vault.core.autofill.AutofillPolicy].
+     */
+    fun webDomains(structure: AssistStructure): Set<String> {
+        val out = LinkedHashSet<String>()
+        val stack = ArrayDeque<AssistStructure.ViewNode>()
         for (i in 0 until structure.windowNodeCount) {
-            structure.getWindowNodeAt(i).rootViewNode?.webDomain?.let { if (it.isNotBlank()) return it }
+            structure.getWindowNodeAt(i).rootViewNode?.let { stack.addLast(it) }
         }
-        return null
+        while (stack.isNotEmpty()) {
+            val node = stack.removeLast()
+            node.webDomain?.let { if (it.isNotBlank()) out.add(it) }
+            for (i in 0 until node.childCount) node.getChildAt(i)?.let { stack.addLast(it) }
+        }
+        return out
     }
+
+    fun webDomain(structure: AssistStructure): String? = webDomains(structure).singleOrNull()
 
     /** Package name of the activity being filled (the requesting app). */
     fun packageName(structure: AssistStructure): String? {

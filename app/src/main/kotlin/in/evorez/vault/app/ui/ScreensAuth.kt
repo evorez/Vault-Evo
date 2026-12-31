@@ -312,7 +312,7 @@ fun VaultApp.showRestoreOnboarding(frame: FrameLayout) {
             putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/octet-stream", "*/*"))
         }
         @Suppress("DEPRECATION")
-        startActivityForResult(intent, REQUEST_PICK_BACKUP_ONBOARD)
+        launchExternalPicker(intent, REQUEST_PICK_BACKUP_ONBOARD)
     }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) }
     col.addView(pick)
     col.addView(spacer(10f))
@@ -384,6 +384,16 @@ fun VaultApp.showRestorePassphrase(frame: FrameLayout) {
 
     col.addView(primaryButton("Restore into a new vault") {
         val pass = passField.text.toString()
+        // Refuse structurally broken containers before doing any KDF work, and
+        // make the key-file requirement explicit instead of failing obscurely.
+        if (!info.valid) {
+            errorView.text = "Backup is damaged: ${info.detail}"
+            return@primaryButton
+        }
+        if (info.keyFileUsed) {
+            errorView.text = "This backup needs its key file; restore it from Settings, where a key file can be supplied."
+            return@primaryButton
+        }
         val result = VaultCodec.openWithKeys(bytes, pass.toCharArray(), null)
         when (result) {
             is VaultCodec.OpenKeysResult.Success -> {
@@ -393,7 +403,10 @@ fun VaultApp.showRestorePassphrase(frame: FrameLayout) {
                 if (!ok) {
                     errorView.text = "Could not write the restored vault."
                 } else {
+                    pendingRestoreBytes?.let { `in`.evorez.vault.core.util.Bytes.wipe(it) }
                     pendingRestoreBytes = null
+                    pendingRestoreName = ""
+                    record(AuditLog.Event.RESTORE_APPLIED, restored.name, "${restored.items.size} items")
                     val opened = store.load(restored.id, pass.toCharArray(), null)
                     if (opened is VaultStore.LoadResult.Opened) onUnlocked(opened.vault, opened.keys)
                     else errorView.text = "Restored but could not reopen."
@@ -406,7 +419,9 @@ fun VaultApp.showRestorePassphrase(frame: FrameLayout) {
     }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
     col.addView(spacer(10f))
     col.addView(secondaryButton("Cancel") {
+        pendingRestoreBytes?.let { `in`.evorez.vault.core.util.Bytes.wipe(it) }
         pendingRestoreBytes = null
+        pendingRestoreName = ""
         render { showOnboarding(it) }
     }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
 }

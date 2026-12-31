@@ -63,8 +63,10 @@ if [ ! -x "$TC/aapt2" ]; then
     tmp="$(mktemp -d)"
     curl -fsSL -o "$tmp/aapt.tgz" "https://registry.npmjs.org/aaptjs3/-/aaptjs3-2.0.2.tgz"
     tar xzf "$tmp/aapt.tgz" -C "$tmp"
+    rm -rf "$TC/aaptjs3"
     mkdir -p "$TC/aaptjs3"
-    mv "$tmp/package" "$TC/aaptjs3"
+    cp -r "$tmp/package/." "$TC/aaptjs3/"
+    chmod +x "$TC/aaptjs3/bin/x64/linux/aapt2"
     ln -sfn "$TC/aaptjs3/bin/x64/linux/aapt2" "$TC/aapt2"
     rm -rf "$tmp"
 fi

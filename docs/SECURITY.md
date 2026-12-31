@@ -67,6 +67,56 @@ The included `EvorezAutofillService` is deliberately conservative:
 These rules live in `core/autofill/AutofillPolicy.kt` and are covered by host
 tests, including look-alike-domain rejection.
 
+## Autofill trust model (Phase 1)
+
+Autofill is opt-in and only offers a suggestion when **all** of the following
+hold; every other case is refused with a diagnostic reason and nothing is shown.
+
+1. Autofill is enabled and the in-process session is unlocked and fresh.
+2. If strict mode is on, the device key is hardware-backed.
+3. The request names exactly **one** web origin. A structure that carries more
+   than one distinct `webDomain` is refused (`AMBIGUOUS_ORIGIN`) — we never
+   guess which origin the user meant.
+4. **Web path:** the requesting package is a verified browser — either the
+   current `ROLE_BROWSER` holder via `RoleManager`, or a package for which the
+   OS reports a Digital Asset Link for the domain (`domainVerifiedForPackage`).
+   The domain must have a registrable suffix per the bundled Public Suffix List
+   (offline, `docs/LICENSES.md`). The saved credential's host is matched
+   **one-directionally**: a bare domain covers its sub-domains; a saved
+   sub-domain never leaks upward; `www.` is treated as equivalent.
+5. **App path:** the caller's signing certificate set is read live via
+   `PackageManager` and must be non-empty (no certificates ⇒ refuse). It must
+   **exactly equal** the certificate set recorded in the login's `AppBinding`
+   for that package. A bare package name is never trusted; a re-signed or
+   side-loaded look-alike package fails the equality check.
+
+Package visibility is granted with a permission-free `<queries>` block for
+launcher apps and https browsers (autofill is not on Android's automatic
+visibility list, so without it `getPackageInfo` throws). `QUERY_ALL_PACKAGES`
+is deliberately not requested.
+
+Digital Asset Links verification is performed **offline** against the OS's own
+verification status and a user-pinned certificate set for the chosen browser;
+no network request is made and no network permission is declared.
+
+### Session lifecycle hardening
+
+* The auto-lock timeout is enforced by a ticker **and** re-checked in
+  `onResume`, because the ticker does not run while the app is stopped or the
+  device sleeps.
+* A hard ceiling (`maxSessionMillis`, default 12 h) ends an unlocked session
+  regardless of activity, so a continuously-touched screen cannot keep the vault
+  open forever.
+* Launching a system picker (document/certificate) suspends only the
+  lock-on-background rule for the duration of the picker, so the picked result
+  is not delivered to a locked screen; the idle timeout and absolute expiry
+  still apply, and a picker result never resurrects a locked session.
+* Re-keying without a key file removes any stale key file, and every lock path
+  wipes plaintext picker buffers from process memory (imported CSV, pending
+  attachment, pending certificate, restore buffer) in addition to wiping keys.
+* The audit log is persisted with the vault and replayed into the session on
+  unlock, so the activity history survives a lock.
+
 ## Explicit non-goals / limitations
 
 * No custom cryptographic algorithm is invented; every primitive is a published

@@ -24,6 +24,7 @@ import `in`.evorez.vault.core.audit.AuditLog
 import `in`.evorez.vault.core.crypto.Crypto
 import `in`.evorez.vault.core.format.VaultCodec
 import `in`.evorez.vault.core.model.Vault
+import `in`.evorez.vault.core.util.Bytes
 import `in`.evorez.vault.core.session.SessionManager
 
 /**
@@ -101,8 +102,18 @@ open class VaultApp : Activity() {
     override fun onStop() {
         super.onStop()
         if (session.onBackground()) {
-            wipeKeys()
-            render { showLock(it) }
+            handleSessionLocked()
+        }
+    }
+
+    /**
+     * The ticker does not run while the app is stopped or the device sleeps, so
+     * expiry is enforced again here before any unlocked UI can be shown.
+     */
+    override fun onResume() {
+        super.onResume()
+        if (session.onForeground()) {
+            handleSessionLocked()
         }
     }
 
@@ -110,6 +121,41 @@ open class VaultApp : Activity() {
         stopTicker()
         wipeKeys()
         super.onDestroy()
+    }
+
+    /** Common lock tail: wipe keys, clear signal/autofill, show the lock screen. */
+    private fun handleSessionLocked() {
+        val reason = session.lastLockReason
+        if (reason == SessionManager.LockReason.IDLE_TIMEOUT || reason == SessionManager.LockReason.MAX_LIFETIME) {
+            // Best effort: the audit write needs the keys, so record before wiping.
+            audit = AuditLog.record(
+                audit,
+                if (reason == SessionManager.LockReason.IDLE_TIMEOUT) AuditLog.Event.VAULT_AUTO_LOCKED else AuditLog.Event.VAULT_LOCKED,
+                vault?.name ?: "",
+                detail = reason.name
+            )
+            persistAudit()
+        }
+        wipeKeys()
+        vault = null
+        stopTicker()
+        render { showLock(it) }
+    }
+
+    /**
+     * Runs a system picker (document / certificate picker) without the
+     * background-lock rule firing on the temporary stop it causes. The idle
+     * timer and absolute expiry still apply.
+     */
+    fun launchExternalPicker(intent: android.content.Intent, requestCode: Int) {
+        session.beginExternalPicker()
+        @Suppress("DEPRECATION")
+        startActivityForResult(intent, requestCode)
+    }
+
+    /** Called from onActivityResult before handling the picked data. */
+    fun pickerReturned() {
+        session.endExternalPicker()
     }
 
     /** Any user interaction keeps the session alive. */
@@ -123,8 +169,7 @@ open class VaultApp : Activity() {
         val r = object : Runnable {
             override fun run() {
                 if (session.state == SessionManager.State.UNLOCKED && session.tick()) {
-                    wipeKeys()
-                    render { showLock(it) }
+                    handleSessionLocked()
                     return
                 }
                 // Screens that need a live clock register a callback here.
@@ -185,13 +230,18 @@ open class VaultApp : Activity() {
         val updated = current.copy(modifiedAt = System.currentTimeMillis())
         val bytes = VaultCodec.seal(updated, newPassphrase, newKeyFileMaterial, Crypto.DEFAULT_ITERATIONS)
         if (VaultCodec.open(bytes, newPassphrase, newKeyFileMaterial) !is VaultCodec.OpenResult.Success) return false
+        val keyId = store.keyFileIdFor(current.id)
         if (newKeyFileXml != null && newKeyFileMaterial != null) {
-            if (!store.saveKeyFile(store.keyFileIdFor(current.id), newKeyFileXml)) return false
+            if (!store.saveKeyFile(keyId, newKeyFileXml)) return false
+        } else {
+            // Re-keyed without a key file: the old one must not linger and be
+            // silently reusable. best-effort removal.
+            runCatching { store.deleteKeyFile(keyId) }
         }
         return if (store.replaceVaultFile(current.id, bytes)) {
             // Session keys derived from the old passphrase must not survive a re-key.
             wipeKeys()
-            session.lock()
+            session.lock(SessionManager.LockReason.REKEY)
             vault = null
             stopTicker()
             render { showLock(it) }
@@ -263,6 +313,29 @@ open class VaultApp : Activity() {
         // Any lock path (manual, auto-lock, background) closes autofill too.
         DeviceSession.clear(this)
         `in`.evorez.vault.app.autofill.AutofillSessionCache.clear()
+        clearTransientSecrets()
+    }
+
+    /**
+     * Drops every plaintext artefact that a picker or editor may have left in
+     * process memory (imported CSV data, a pending attachment, a pending
+     * certificate, the restore buffer). Called on every lock path so a locked
+     * vault never leaves unencrypted credentials lying in static fields.
+     */
+    private fun clearTransientSecrets() {
+        pendingImportBytes?.let { Bytes.wipe(it) }
+        pendingImportBytes = null
+        pendingImportName = ""
+        pendingRestoreBytes?.let { Bytes.wipe(it) }
+        pendingRestoreBytes = null
+        pendingRestoreName = ""
+        pendingAttachment = null
+        pendingAttachmentBytes?.let { Bytes.wipe(it) }
+        pendingAttachmentBytes = null
+        pendingAttachmentName = ""
+        pendingCertBytes?.let { Bytes.wipe(it) }
+        pendingCertBytes = null
+        pendingDevProjectId = null
     }
 
     /**

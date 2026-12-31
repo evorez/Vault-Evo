@@ -17,13 +17,20 @@ class SessionManager(
 ) {
     enum class State { LOCKED, UNLOCKED }
 
+    /** Why the last lock happened; shown on the lock screen and in the audit log. */
+    enum class LockReason { NONE, MANUAL, IDLE_TIMEOUT, BACKGROUND, MAX_LIFETIME, REKEY, DESTROY }
+
     private var vault: Vault? = null
     private var vaultId: String? = null
     private var unlockedAt: Long = 0L
     private var lastActivityAt: Long = 0L
     private var timeoutMillis: Long = DEFAULT_TIMEOUT_MS
+    private var suspendedForPicker = false
 
     var state: State = State.LOCKED
+        private set
+
+    var lastLockReason: LockReason = LockReason.NONE
         private set
 
     /** How long the vault stays open without interaction. */
@@ -32,6 +39,14 @@ class SessionManager(
         set(value) {
             timeoutMillis = value.coerceAtLeast(MIN_TIMEOUT_MS)
         }
+
+    /**
+     * Hard ceiling on a single unlocked session, independent of activity.
+     * Even a user who keeps touching the screen is re-authenticated after this
+     * long. Defaults to 12 hours; tests set it directly.
+     */
+    var maxSessionMillis: Long = DEFAULT_MAX_SESSION_MS
+        set(value) { field = value.coerceAtLeast(MIN_TIMEOUT_MS) }
 
     /** Set when the user enabled "lock on leaving the app". */
     var lockOnBackground: Boolean = true
@@ -42,14 +57,38 @@ class SessionManager(
         this.unlockedAt = clock()
         this.lastActivityAt = this.unlockedAt
         this.state = State.UNLOCKED
+        this.lastLockReason = LockReason.NONE
+        this.suspendedForPicker = false
     }
 
-    /** Locks immediately and drops the decrypted vault reference. */
-    fun lock() {
+    /**
+     * Locks immediately and drops the decrypted vault reference.
+     * [reason] defaults to a manual lock; internal paths pass a specific one.
+     */
+    fun lock(reason: LockReason = LockReason.MANUAL) {
         vault = null
         state = State.LOCKED
         lastActivityAt = 0L
         unlockedAt = 0L
+        lastLockReason = reason
+        suspendedForPicker = false
+    }
+
+    /**
+     * The app is launching a system picker (document picker, certificate
+     * picker) that will background us on purpose. A normal `onStop` would lock
+     * the vault and leave the picker's result going to a locked screen, so the
+     * UI brackets the picker with [beginExternalPicker] / [endExternalPicker].
+     * Only the background-lock rule is suspended; the idle timer keeps running.
+     */
+    fun beginExternalPicker() {
+        suspendedForPicker = true
+    }
+
+    fun endExternalPicker() {
+        suspendedForPicker = false
+        // Returning from a picker is user activity, but never bypasses expiry.
+        if (state == State.UNLOCKED) lastActivityAt = clock()
     }
 
     /** The currently unlocked vault, or null when locked. */
@@ -79,9 +118,14 @@ class SessionManager(
      */
     fun tick(): Boolean {
         if (state != State.UNLOCKED) return false
-        val idle = clock() - lastActivityAt
+        val now = clock()
+        if (maxSessionMillis > 0 && now - unlockedAt >= maxSessionMillis) {
+            lock(LockReason.MAX_LIFETIME)
+            return true
+        }
+        val idle = now - lastActivityAt
         if (idle >= timeoutMillis) {
-            lock()
+            lock(LockReason.IDLE_TIMEOUT)
             return true
         }
         return false
@@ -90,8 +134,37 @@ class SessionManager(
     /** Called from onStop(). */
     fun onBackground(): Boolean {
         if (state != State.UNLOCKED) return false
+        if (suspendedForPicker) {
+            // A system picker we launched ourselves; keep the session for the
+            // result, but never let it outlive its absolute expiry.
+            return applyExpiryOnly()
+        }
         if (lockOnBackground) {
-            lock()
+            lock(LockReason.BACKGROUND)
+            return true
+        }
+        return applyExpiryOnly()
+    }
+
+    /**
+     * Called from onResume(). The ticker does not run while the device sleeps
+     * or the app is stopped, so expiry is re-checked here before any unlocked
+     * UI can be shown. Returns true when this call locked the session.
+     */
+    fun onForeground(): Boolean {
+        if (state != State.UNLOCKED) return false
+        return applyExpiryOnly() || tick()
+    }
+
+    private fun applyExpiryOnly(): Boolean {
+        if (state != State.UNLOCKED) return false
+        val now = clock()
+        if (maxSessionMillis > 0 && now - unlockedAt >= maxSessionMillis) {
+            lock(LockReason.MAX_LIFETIME)
+            return true
+        }
+        if (now - lastActivityAt >= timeoutMillis) {
+            lock(LockReason.IDLE_TIMEOUT)
             return true
         }
         return false
@@ -99,7 +172,11 @@ class SessionManager(
 
     fun millisUntilLock(): Long {
         if (state != State.UNLOCKED) return 0L
-        return (timeoutMillis - (clock() - lastActivityAt)).coerceAtLeast(0L)
+        val now = clock()
+        val idleLeft = (timeoutMillis - (now - lastActivityAt)).coerceAtLeast(0L)
+        if (maxSessionMillis <= 0) return idleLeft
+        val lifeLeft = (maxSessionMillis - (now - unlockedAt)).coerceAtLeast(0L)
+        return minOf(idleLeft, lifeLeft)
     }
 
     fun unlockedForMillis(): Long =
@@ -127,6 +204,7 @@ class SessionManager(
     companion object {
         const val DEFAULT_TIMEOUT_MS = 60_000L
         const val MIN_TIMEOUT_MS = 5_000L
+        const val DEFAULT_MAX_SESSION_MS = 12L * 60L * 60L * 1000L
 
         /** The presets offered in Settings (ms). */
         val TIMEOUT_PRESETS: List<Pair<String, Long>> = listOf(

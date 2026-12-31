@@ -82,6 +82,7 @@ object ModelSerializer {
                     "password" to item.password,
                     "urls" to item.urls,
                     "packageName" to item.packageName,
+                    "appBindings" to item.appBindings.map { appBindingToJson(it) },
                     "passkeyId" to item.passkeyId,
                     "totpSecret" to item.totpSecret,
                     "recoveryCodes" to item.recoveryCodes,
@@ -257,6 +258,7 @@ object ModelSerializer {
                 password = m.str("password") ?: "",
                 urls = stringList(m, "urls"),
                 packageName = m.str("packageName"),
+                appBindings = appBindingList(m, "appBindings"),
                 passkeyId = m.str("passkeyId"),
                 totpSecret = m.str("totpSecret"),
                 recoveryCodes = stringList(m, "recoveryCodes"),
@@ -364,6 +366,26 @@ object ModelSerializer {
 
     private fun stringList(m: Map<String, Any?>, key: String): List<String> =
         (m.list(key) ?: emptyList()).mapNotNull { it as? String }
+
+    private fun appBindingToJson(b: AppBinding) = linkedMapOf(
+        "packageName" to b.packageName,
+        "certificateSha256" to b.certificateSha256,
+        "displayName" to b.displayName,
+        "verifiedAt" to b.verifiedAt
+    )
+
+    private fun appBindingList(m: Map<String, Any?>, key: String): List<AppBinding> =
+        (m.list(key) ?: emptyList()).mapNotNull {
+            val o = it as? Map<String, Any?> ?: return@mapNotNull null
+            val pkg = o.str("packageName") ?: return@mapNotNull null
+            val certs = (o.list("certificateSha256") ?: emptyList()).mapNotNull { c -> c as? String }
+            AppBinding(
+                packageName = pkg,
+                certificateSha256 = certs,
+                displayName = o.str("displayName"),
+                verifiedAt = o.int("verifiedAt") ?: 0L
+            )
+        }
 
     private fun fieldList(m: Map<String, Any?>, key: String): List<CustomField> =
         (m.list(key) ?: emptyList()).map {

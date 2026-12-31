@@ -27,5 +27,5 @@ find "$ROOT/core/src/main/kotlin" "$ROOT/core/src/test/kotlin" -name '*.kt' ! -n
 "$TC/kotlin-compiler/bin/kotlinc" @"$BUILD/srcs.txt" -d "$BUILD/classes"
 
 echo "[test-core] running host-side suite"
-"$JAVA_HOME/bin/java" -cp "$BUILD/classes:$ROOT/core/src/test/resources:$TC/kotlin-compiler/lib/kotlin-stdlib.jar" \
+"$JAVA_HOME/bin/java" -cp "$BUILD/classes:$ROOT/core/src/main/resources:$ROOT/core/src/test/resources:$TC/kotlin-compiler/lib/kotlin-stdlib.jar" \
     'in.evorez.vault.core.test.AllTests'

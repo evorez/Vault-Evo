@@ -207,7 +207,7 @@ fun VaultApp.showImport(frame: FrameLayout) {
             type = "*/*"
         }
         @Suppress("DEPRECATION")
-        startActivityForResult(intent, REQUEST_PICK_IMPORT)
+        launchExternalPicker(intent, REQUEST_PICK_IMPORT)
     }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
     col.addView(spacer(10f))
     col.addView(secondaryButton("Back") { goHome(4) }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })

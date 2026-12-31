@@ -212,6 +212,13 @@ class VaultStore(context: Context) {
 
     fun saveKeyFile(keyId: String, xml: ByteArray): Boolean = atomicWrite(keyFile(keyId), xml)
 
+    /** Removes a stored key file (used when a vault is re-keyed without one). */
+    fun deleteKeyFile(keyId: String): Boolean {
+        val f = keyFile(keyId)
+        secureDelete(f)
+        return !f.exists()
+    }
+
     fun readKeyFile(keyId: String): ByteArray? = runCatching { keyFile(keyId).readBytes() }.getOrNull()
 
     fun keyFileMaterial(keyId: String): ByteArray? = readKeyFile(keyId)?.let { KeyFile.readMaterial(it) }

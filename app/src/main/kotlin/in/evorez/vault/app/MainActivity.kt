@@ -16,6 +16,7 @@ import `in`.evorez.vault.app.ui.pendingImportName
 import `in`.evorez.vault.app.ui.showDevProject
 import `in`.evorez.vault.app.ui.showImportPreview
 import `in`.evorez.vault.app.ui.showKeystorePasswordPrompt
+import `in`.evorez.vault.app.ui.showLock
 import `in`.evorez.vault.app.ui.pendingCertBytes
 import `in`.evorez.vault.app.ui.pendingDevProjectId
 import `in`.evorez.vault.app.ui.REQUEST_PICK_CERT
@@ -42,6 +43,16 @@ class MainActivity : VaultApp() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        pickerReturned()
+        // A picker result must never resurrect a locked session: if the vault
+        // locked while the picker was open, drop the result and show the lock
+        // screen. (Onboarding pickers are the exception: they run locked.)
+        val needsUnlocked = requestCode == REQUEST_PICK_IMPORT ||
+            requestCode == REQUEST_PICK_ATTACHMENT || requestCode == REQUEST_PICK_CERT
+        if (needsUnlocked && vault == null) {
+            render { showLock(it) }
+            return
+        }
         when (requestCode) {
             REQUEST_PICK_BACKUP_ONBOARD, REQUEST_PICK_BACKUP_SETTINGS -> {
                 onBackupPickedForOnboarding(data)

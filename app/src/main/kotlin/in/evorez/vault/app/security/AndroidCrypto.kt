@@ -50,6 +50,7 @@ object AndroidCrypto {
     private const val KEY_LAST_BACKUP_AT = "last_backup_at"
     private const val KEY_ONBOARDED = "onboarded"
     private const val KEY_AUTOFILL = "autofill_enabled"
+    private const val KEY_AUTOFILL_STRICT = "autofill_require_hardware"
 
     fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -268,6 +269,14 @@ object AndroidCrypto {
 
     fun setAutofillEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_AUTOFILL, enabled).commit()
+    }
+
+    /** Strict autofill mode: only serve when the Keystore key is hardware-backed. */
+    fun autofillRequireHardwareBacked(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_AUTOFILL_STRICT, false)
+
+    fun setAutofillRequireHardwareBacked(context: Context, strict: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTOFILL_STRICT, strict).commit()
     }
 
     @Volatile

@@ -310,7 +310,7 @@ fun VaultApp.pickAttachmentForNewFile() {
         type = "*/*"
     }
     @Suppress("DEPRECATION")
-    startActivityForResult(intent, REQUEST_PICK_ATTACHMENT)
+    launchExternalPicker(intent, REQUEST_PICK_ATTACHMENT)
 }
 
 const val REQUEST_PICK_ATTACHMENT = 4201
@@ -636,7 +636,7 @@ fun VaultApp.showDevProject(frame: FrameLayout, itemId: String) {
             type = "*/*"
         }
         @Suppress("DEPRECATION")
-        startActivityForResult(intent, REQUEST_PICK_CERT)
+        launchExternalPicker(intent, REQUEST_PICK_CERT)
     }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
     col.addView(spacer(14f))
 

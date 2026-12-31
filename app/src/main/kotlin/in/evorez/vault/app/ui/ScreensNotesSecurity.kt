@@ -185,8 +185,8 @@ fun VaultApp.renderSecurityTab(frame: FrameLayout) {
         addView(Text.body(
             app,
             "Evorez Vault can fill logins in other apps and browsers you allow it in. " +
-                "It only offers a login while this vault is unlocked in the app, and only " +
-                "when the site or app matches the login's saved URL or package name. " +
+                "It only offers a login while this vault is unlocked in the app, and only when the caller " +
+                "can be verified (trusted browser or pinned app signing certificate). " +
                 "Passwords go straight to the system autofill framework and are never logged or stored. " +
                 "Pick Evorez Vault in Android Settings > System > Languages & input > Autofill service to enable it system-wide.",
             12.5f,
@@ -209,6 +209,10 @@ fun VaultApp.renderSecurityTab(frame: FrameLayout) {
                 toast("Open Settings > System > Languages & input > Autofill service")
             }
         }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
+        addView(spacer(8f))
+        addView(secondaryButton("Autofill security & app links") { render { showAutofillSecurity(it) } }.also {
+            it.layoutParams = LinearLayout.LayoutParams(-1, -2)
+        })
     }))
     col.addView(spacer(14f))
 

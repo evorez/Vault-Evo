@@ -12,36 +12,40 @@ import android.service.autofill.SaveRequest
 import android.view.autofill.AutofillValue
 import android.widget.RemoteViews
 import `in`.evorez.vault.app.security.AndroidCrypto
-import `in`.evorez.vault.core.autofill.AutofillPolicy
 import `in`.evorez.vault.app.security.DeviceSession
+import `in`.evorez.vault.core.autofill.AutofillPolicy
+import `in`.evorez.vault.core.autofill.Decision
+import `in`.evorez.vault.core.autofill.RequestContext
 import `in`.evorez.vault.core.model.LoginItem
+import `in`.evorez.vault.core.model.Vault
 
 /**
  * Framework-only AutofillService (no AndroidX, no Play services).
  *
- * The brief asks for autofill and for protection against leaks. The rules
- * implemented here follow from that:
+ * Security model (mirrors Android's own AutofillService guidance):
  *
- *  - Datasets are only offered while the app's own session signal says the
- *    vault is unlocked and the app process holds the decrypted vault in
- *    memory ([AutofillSessionCache]). Locking, auto-lock or backgrounding the
- *    app clears both, so a background fill request cannot open the vault on its
- *    own. The service never derives a key and never sees the passphrase.
- *  - Only non-trashed, non-archived logins with a password are candidates, and
- *    only when they match the requesting app's package name or the web page's
- *    domain. No match means no response at all.
- *  - Passwords go straight into [AutofillValue] datasets for the system to
- *    deliver to the target field. They are never logged, written or sent.
- *  - Saving credentials from other apps is deliberately not implemented; the
- *    app's own editor is the only write path.
+ *  1. **Only while unlocked.** The app's session signal must be valid and the
+ *     process must hold the decrypted vault in memory. Locking, auto-lock,
+ *     backgrounding or process death all close the door. The service never
+ *     derives a key and never sees the passphrase.
+ *  2. **Caller identity is verified, not assumed.** For a native-app request
+ *     the calling package's signing certificates are read and must equal the
+ *     fingerprints pinned in the login's [in`.evorez.vault.core.model.AppBinding].
+ *     For a web-page request the caller must be the system browser or a
+ *     user-trusted, certificate-pinned browser, or the system's domain
+ *     verification must say the caller owns the page's domain (Digital Asset
+ *     Links, performed by the OS). Anything ambiguous is refused.
+ *  3. **Domain matching is PSL-aware.** See [AutofillPolicy].
+ *  4. **Nothing is captured** from other apps: saving is not intercepted.
+ *
+ * The service never logs a password, a username or a certificate it read
+ * unless the policy decision itself is being recorded as a non-secret audit
+ * label; the [Decision.reason] string contains no secrets.
  */
 class EvorezAutofillService : AutofillService() {
 
-    override fun onFillRequest(
-        request: FillRequest,
-        cancellationSignal: CancellationSignal,
-        callback: FillCallback
-    ) {
+    override fun onFillRequest(request: FillRequest, cancellationSignal: CancellationSignal, callback: FillCallback) {
+        var decision: Decision? = null
         try {
             val structure = request.fillContexts.lastOrNull()?.structure
             if (structure == null) {
@@ -49,23 +53,32 @@ class EvorezAutofillService : AutofillService() {
                 return
             }
             val vaultId = DeviceSession.activeVaultId(applicationContext)
-            val allowed = AutofillPolicy.canServe(
-                autofillEnabledByUser = AndroidCrypto.autofillEnabled(applicationContext),
-                sessionValid = vaultId != null,
+            // The cached vault is only present while the app process holds an
+            // unlocked session; a locked or dead session yields null.
+            val vault: Vault? = vaultId?.let { AutofillSessionCache.vaultFor(it) }
+            val requestPackage = FieldSignals.packageName(structure)
+            val webDomains = FieldSignals.webDomains(structure)
+            val ctx: RequestContext = TrustEvidence.buildContext(
+                context = applicationContext,
+                requestPackage = requestPackage,
+                webDomains = webDomains,
+                enabled = AndroidCrypto.autofillEnabled(applicationContext),
+                sessionValid = vaultId != null && vault != null,
                 hardwareBacked = DeviceSession.isHardwareBacked(applicationContext),
-                requireHardwareBacked = false
+                requireHardwareBacked = AndroidCrypto.autofillRequireHardwareBacked(applicationContext)
             )
-            if (!allowed || vaultId == null) {
-                callback.onSuccess(null)
-                return
-            }
-            // Only the live, already-decrypted vault from this app process.
-            val vault = AutofillSessionCache.vaultFor(vaultId)
             if (vault == null) {
+                AutofillDiagnostics.record(ctx, Decision(false, `in`.evorez.vault.core.autofill.Refusal.SESSION_LOCKED, emptyList(), "vault is locked"))
                 callback.onSuccess(null)
                 return
             }
-            callback.onSuccess(buildResponse(structure, vault))
+            decision = AutofillPolicy.decide(vault, ctx)
+            AutofillDiagnostics.record(ctx, decision)
+            if (!decision.serve || decision.candidates.isEmpty()) {
+                callback.onSuccess(null)
+                return
+            }
+            callback.onSuccess(buildResponse(structure, decision))
         } catch (t: Throwable) {
             // Never leak failure details back to the requesting app.
             callback.onSuccess(null)
@@ -78,25 +91,12 @@ class EvorezAutofillService : AutofillService() {
         callback.onSuccess()
     }
 
-    // ------------------------------------------------------------------ logic
-
-    private fun buildResponse(
-        structure: AssistStructure,
-        vault: `in`.evorez.vault.core.model.Vault
-    ): FillResponse? {
+    private fun buildResponse(structure: AssistStructure, decision: Decision): FillResponse? {
         val passwordField = FieldSignals.passwordField(structure) ?: return null
         val usernameField = FieldSignals.usernameField(structure)
-        val domain = FieldSignals.webDomain(structure)
-        val pkg = FieldSignals.packageName(structure)
-        val candidates = vault.items.filterIsInstance<LoginItem>()
-            .filter { !it.trashed && !it.archived && it.password.isNotEmpty() }
-            .filter { AutofillPolicy.matchesOrigin(it.urls, it.packageName, it.title, domain, pkg) }
-            .take(MAX_DATASETS)
-        if (candidates.isEmpty()) return null
-
         val builder = FillResponse.Builder()
-        for (login in candidates) {
-            // Framework list layout: no app resource ids needed at all.
+        for (candidate in decision.candidates.take(AutofillPolicy.MAX_DATASETS)) {
+            val login: LoginItem = candidate.login
             val views = RemoteViews(packageName, android.R.layout.simple_list_item_2)
             views.setTextViewText(android.R.id.text1, login.title.ifEmpty { "(untitled login)" })
             views.setTextViewText(android.R.id.text2, login.username.ifEmpty { login.email })
@@ -108,9 +108,5 @@ class EvorezAutofillService : AutofillService() {
             builder.addDataset(dataset.build())
         }
         return builder.build()
-    }
-
-    companion object {
-        const val MAX_DATASETS = 8
     }
 }
