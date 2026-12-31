@@ -278,7 +278,7 @@ class StorageBackupDeviceTest {
             a.render { a.showKdbxImport(it) }
         }
         DeviceTestHarness.idle()
-        DeviceTestHarness.awaitText(a, "KDBX import")
+        DeviceTestHarness.awaitText(a, "KDBX IMPORT")
         DeviceTestHarness.type(a, "Master passphrase", KDBX_PASS)
         DeviceTestHarness.click(a, "Decrypt & preview")
         val imported = DeviceTestHarness.waitUntil(40_000L) {

@@ -199,7 +199,7 @@ class QrAuthenticatorDeviceTest {
         DeviceTestHarness.click(a, "Authenticator")
         DeviceTestHarness.awaitText(a, "One-time codes")
         DeviceTestHarness.click(a, "Enter manually")
-        DeviceTestHarness.awaitText(a, "Add manually")
+        DeviceTestHarness.awaitText(a, "ADD MANUALLY")
         DeviceTestHarness.type(a, "Label (e.g. alice@example.com)", "alice@example.invalid")
         DeviceTestHarness.type(a, "Issuer (e.g. GitHub)", "Synthetic")
         DeviceTestHarness.type(a, "Secret (base32)", "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
