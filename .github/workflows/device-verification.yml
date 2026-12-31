@@ -184,28 +184,11 @@ jobs:
             echo "| (no JUnit XML produced) | 0 | 0 | 0 | 0 |" >> "$SUMMARY"
           fi
           # Per-test verdicts parsed from the JUnit XML with python, so a failure
-          # is readable from the run page even when the job log is not.
+          # is readable from the run page even when the job log is not. Done as a
+          # single inline -c (no heredoc) so the YAML block scalar stays intact.
           echo "" >> "$SUMMARY"
           echo "### Test verdicts" >> "$SUMMARY"
-          cat > /tmp/verdicts.py <<'PY'
-import glob, xml.etree.ElementTree as ET
-for path in sorted(glob.glob("app/build/outputs/androidTest-results/**/TEST-*.xml", recursive=True)):
-    try:
-        root = ET.parse(path).getroot()
-    except Exception:
-        continue
-    for tc in root.iter("testcase"):
-        name = tc.get("name", "?")
-        cls = tc.get("classname", "?")
-        if tc.find("skipped") is not None:
-            mark = "SKIP"
-        elif tc.find("failure") is not None or tc.find("error") is not None:
-            mark = "FAIL"
-        else:
-            mark = "PASS"
-        print("- `%s` `%s#%s`" % (mark, cls, name))
-PY
-          python3 /tmp/verdicts.py >> "$SUMMARY" 2>/dev/null || true
+          python3 -c "import glob, xml.etree.ElementTree as ET; [print('- ' + ('SKIP' if tc.find('skipped') is not None else ('FAIL' if (tc.find('failure') is not None or tc.find('error') is not None) else 'PASS')) + ' ' + tc.get('classname','?') + '#' + tc.get('name','?')) for path in sorted(glob.glob('app/build/outputs/androidTest-results/**/TEST-*.xml', recursive=True)) for root in [ET.parse(path).getroot()] for tc in root.iter('testcase')]" >> "$SUMMARY" 2>/dev/null || true
           {
             echo ""
             echo "Reports are attached as the \`evorez-vault-device-test-reports-shard-${{ matrix.shard }}\` artifact."
