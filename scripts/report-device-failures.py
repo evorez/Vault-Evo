@@ -84,7 +84,21 @@ def main() -> int:
     summary = "\n".join(failed)[:20_000] or (
         "(no JUnit XML written - the run failed before any test reported)"
     )
-    text = summary + "\n\n--- gradle log tail ---\n" + log_tail()
+    diagnostics = []
+    diagnostics.append("device-script-started.txt present: %s"
+                       % os.path.exists("device-script-started.txt"))
+    if os.path.exists("device-script-started.txt"):
+        diagnostics.append(open("device-script-started.txt").read().strip())
+    diagnostics.append("device-test.log present: %s" % os.path.exists("device-test.log"))
+    diagnostics.append("workspace listing:")
+    try:
+        for entry in sorted(os.listdir(".")):
+            diagnostics.append("  " + entry)
+    except Exception as exc:
+        diagnostics.append("  (listing failed: %s)" % exc)
+    text = (summary
+            + "\n\n--- gradle log tail ---\n" + log_tail()
+            + "\n\n--- diagnostics ---\n" + "\n".join(diagnostics))
 
     payload = {
         "name": "device-tests/shard-%s" % shard,

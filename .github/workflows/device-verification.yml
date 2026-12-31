@@ -46,7 +46,7 @@ jobs:
   emulator:
     name: Instrumented tests on API 35 emulator (shard ${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
@@ -111,9 +111,10 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save -camera-back none -camera-front none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           script: |
             set -o pipefail
+            echo "emulator-script-started $(date -u +%FT%TZ) shard=${{ matrix.shard }}" > device-script-started.txt
             ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace \
               -Pandroid.testInstrumentationRunnerArguments.numShards=${{ env.SHARDS }} \
               -Pandroid.testInstrumentationRunnerArguments.shardIndex=${{ matrix.shard }} \
