@@ -56,6 +56,15 @@ object PasskeyOpsTests {
             }
         }
 
+
+        Check.test("assertion UV flag follows the userVerified argument") {
+            val reg = PasskeyOps.register(emptyVault(), "example.com", "https://example.com", "u", "U")!!
+            val verified = PasskeyOps.assert(reg.vault, reg.item.id, "example.com", clientData, userVerified = true)!!
+            val plain = PasskeyOps.assert(reg.vault, reg.item.id, "example.com", clientData, userVerified = false)!!
+            Check.eq(0x05, verified.assertion.authenticatorData[32].toInt() and 0xFF, "UP|UV when verified")
+            Check.eq(0x01, plain.assertion.authenticatorData[32].toInt() and 0xFF, "UP only when not verified")
+        }
+
         Check.test("a sub-domain origin may register for the registrable RP, and vice versa") {
             // A registrable-domain RP accepts its own host and its sub-domains.
             Check.truth(PasskeyOps.originAllowed("https://accounts.example.com", "example.com"))

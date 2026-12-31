@@ -18,6 +18,7 @@ class SelfCheckTest {
         GeneratorTests.register()
         ImportExportTests.register()
         KdbxTests.register()
+        PrivilegedAllowlistTests.register()
         BackupDoctorTests.register()
         AuditTests.register()
         SessionTests.register()
