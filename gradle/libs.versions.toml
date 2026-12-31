@@ -19,6 +19,9 @@ securityCrypto = "1.1.0-alpha06"
 biometric = "1.1.0"
 datastore = "1.1.1"
 
+# QR: maintained ZXing core (Apache-2.0), resolved through Gradle/Maven in CI.
+zxing = "3.5.3"
+
 # Test
 junit = "4.13.2"
 androidxTestJunit = "1.2.1"
@@ -29,6 +32,7 @@ espresso = "3.6.1"
 kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 junit = { module = "junit:junit", version.ref = "junit" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 
 # --- app (Android) ---
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }

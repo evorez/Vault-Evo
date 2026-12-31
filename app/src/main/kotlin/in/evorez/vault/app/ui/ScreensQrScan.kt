@@ -13,6 +13,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import `in`.evorez.vault.app.MainActivity
+import `in`.evorez.vault.app.qr.QrDecoderBridge
 import `in`.evorez.vault.core.qr.QrDecoder
 
 /**
@@ -125,13 +126,12 @@ class QrScannerController(private val activity: MainActivity, private val previe
         // the decoder needs.
         val gray = IntArray(w * h)
         for (i in 0 until w * h) gray[i] = data[i].toInt() and 0xFF
-        val result = try {
-            QrDecoder.decode(gray, w, h)
+        val text = try {
+            QrDecoderBridge.decode(gray, w, h)
         } catch (t: Throwable) {
             null
         } ?: return
         handled = true
-        val text = result.text
         activity.runOnUiThread {
             stop()
             onResult?.invoke(text)
@@ -234,7 +234,7 @@ fun VaultApp.decodeQrFromImage(uri: android.net.Uri): String? {
             val b = p and 0xFF
             gray[i] = (r * 299 + g * 587 + b * 114) / 1000
         }
-        QrDecoder.decode(gray, w, h)?.text
+        QrDecoderBridge.decode(gray, w, h)
     } catch (t: Throwable) {
         null
     } finally {

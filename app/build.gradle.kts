@@ -97,6 +97,12 @@ android {
 dependencies {
     implementation(project(":core"))
 
+    // Maintained QR decoder, resolved from Maven Central by Gradle in CI.
+    // The sandbox build (scripts/build-apk.sh) cannot reach Maven, so the
+    // app falls back to its own pure-Kotlin QrDecoder when this class is not
+    // on the classpath at runtime; see QrDecoderBridge.
+    implementation(libs.zxing.core)
+
     // No third-party runtime dependencies are required by the framework UI.
     // The only optional additions for a future release are listed in
     // gradle/libs.versions.toml (biometric, security-crypto, datastore).
