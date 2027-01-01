@@ -42,9 +42,15 @@ class VisualCaptureTest {
     private val appContext get() = InstrumentationRegistry.getInstrumentation().targetContext
     private var activity: MainActivity? = null
 
+    private var savedAutoLock: Long? = null
+
     @Before
     fun setUp() {
         DeviceTestHarness.resetAppState()
+        DeviceTestHarness.onMain {
+            savedAutoLock = `in`.evorez.vault.app.security.AndroidCrypto.autoLockMillis
+            `in`.evorez.vault.app.security.AndroidCrypto.autoLockMillis = 60L * 60_000L
+        }
     }
 
     @After
@@ -54,6 +60,10 @@ class VisualCaptureTest {
         DeviceTestHarness.resetAppState()
         `in`.evorez.vault.app.ui.design.OpticalTiers.override = 0
         Ui.Colors.mode = Ui.THEME_DARK
+        savedAutoLock?.let { ms ->
+            runCatching { `in`.evorez.vault.app.security.AndroidCrypto.autoLockMillis = ms }
+        }
+        savedAutoLock = null
     }
 
     private fun launch(): MainActivity {
@@ -66,12 +76,6 @@ class VisualCaptureTest {
     }
 
     private fun outDir(): File {
-        // Shared, shell-readable drop folder: on API 35 the shell user cannot
-        // list /sdcard/Android/data/<pkg>/files, but it CAN read a sub-folder
-        // of Downloads that the app created.  A local copy is kept in the
-        // app's external files dir as a fallback.
-        val shared = File("/sdcard/Download/nimbus-shots")
-        if (shared.mkdirs() || shared.isDirectory) return shared
         val dir = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "nimbus-shots")
         dir.mkdirs()
         return dir
@@ -110,8 +114,8 @@ class VisualCaptureTest {
         // a missing folder can never silently swallow the copy.
         runCatching {
             DeviceTestHarness.shell(
-                "mkdir -p /sdcard/Download/nimbus-shots; run-as " + DeviceTestHarness.appContext.packageName +
-                    " cat '" + file.absolutePath + "' > /sdcard/Download/nimbus-shots/$name.png; chmod 644 /sdcard/Download/nimbus-shots/$name.png"
+                "mkdir -p /sdcard/Download/nimbus-shots && run-as " + DeviceTestHarness.appContext.packageName +
+                    " cat '" + file.absolutePath + "' > /sdcard/Download/nimbus-shots/$name.png 2>/dev/null || true"
             )
         }
     }

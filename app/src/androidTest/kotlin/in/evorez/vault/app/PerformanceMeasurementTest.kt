@@ -41,6 +41,7 @@ class PerformanceMeasurementTest {
         DeviceTestHarness.onMain {
             Ui.Colors.mode = Ui.THEME_DARK
             `in`.evorez.vault.app.security.AndroidCrypto.themeMode = Ui.THEME_DARK
+            `in`.evorez.vault.app.security.AndroidCrypto.autoLockMillis = 60L * 60_000L
         }
     }
 
@@ -156,15 +157,13 @@ class PerformanceMeasurementTest {
         }
         report.append(entries.joinToString(",\n")).append("\n  }\n}\n")
 
-        val shared = File("/sdcard/Download/nimbus-shots")
-        val dir = (if (shared.mkdirs() || shared.isDirectory) shared
-                   else File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "nimbus-shots").also { it.mkdirs() })
+        val dir = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "nimbus-shots").also { it.mkdirs() }
         val perfFile = File(dir, "nimbus-perf.json")
         perfFile.writeText(report.toString())
         runCatching {
             DeviceTestHarness.shell(
-                "mkdir -p /sdcard/Download/nimbus-shots; run-as " + DeviceTestHarness.appContext.packageName +
-                    " cat '" + perfFile.absolutePath + "' > /sdcard/Download/nimbus-shots/nimbus-perf.json; chmod 644 /sdcard/Download/nimbus-shots/nimbus-perf.json"
+                "mkdir -p /sdcard/Download/nimbus-shots && run-as " + DeviceTestHarness.appContext.packageName +
+                    " cat '" + perfFile.absolutePath + "' > /sdcard/Download/nimbus-shots/nimbus-perf.json 2>/dev/null || true"
             )
         }
     }

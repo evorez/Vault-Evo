@@ -451,29 +451,17 @@ jobs:
           git commit -m "docs(design): rendered NIMBUS screenshots + contact sheets (CI run ${{ github.run_id }})" || exit 0
           git push origin "HEAD:${{ github.ref_name }}" && echo "screenshots pushed" || echo "screenshot push skipped"
 
-      # Surface the capture log through annotations: they are readable through
-      # the check-runs API even when the job log is not (the log download and
-      # the artifact store are separate endpoints).
+      # Surface the capture results through annotations: they are readable
+      # through the check-runs API even where the job log is not.
       - name: Surface NIMBUS capture diagnostics
         if: always()
         shell: bash
         run: |
           set +e
-          echo "artifacts:"; ls -la nimbus-artifacts 2>/dev/null | head -40
-          ANNOTATE() {
-            local line="$1"
-            line="${line//'%'/'%25'}"; line="${line//$'\r'/'%0D'}"; line="${line//$'\n'/'%0A'}"
-            echo "::error title=nimbus-capture::$line"
-          }
-          ANNOTATE "artifact files: $(ls nimbus-artifacts 2>/dev/null | wc -l), png: $(find nimbus-artifacts -name '*.png' 2>/dev/null | wc -l)"
-          if [ -f nimbus-visuals.log ]; then
-            grep -E "\[nimbus\]|FAILED|AssertionError|Exception|tests completed|There were failing tests" nimbus-visuals.log | tail -25 | while IFS= read -r l; do
-              ANNOTATE "${l:0:300}"
-            done
-            ANNOTATE "log tail: $(tail -5 nimbus-visuals.log | tr '\n' ' ' | cut -c1-280)"
-          else
-            ANNOTATE "no nimbus-visuals.log was written"
-          fi
+          ls -la nimbus-artifacts 2>/dev/null | head -40
+          python3 .github/scripts/nimbus-annotate.py nimbus-artifacts
+          echo "artifact files: $(ls nimbus-artifacts 2>/dev/null | wc -l), png: $(find nimbus-artifacts -name '*.png' 2>/dev/null | wc -l)"
+          true
 
       - name: Upload NIMBUS screenshots for the merged evidence artifact
         if: always()

@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Print NIMBUS capture results as GitHub workflow annotations.
+
+Job logs and the artifact store live on a blob host that some networks cannot
+reach, while check-run annotations are served by the API itself.  This turns
+the JUnit XML of the capture class + the collector log into `::error` lines so
+a failed capture is diagnosable through the checks API.
+"""
+import os
+import sys
+import xml.etree.ElementTree as ET
+
+
+def esc(s):
+    return (s or "").replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A").strip()
+
+
+def main(root):
+    for dirpath, _dirs, files in os.walk(root):
+        for name in sorted(files):
+            if not (name.startswith("TEST-") and name.endswith(".xml")):
+                continue
+            path = os.path.join(dirpath, name)
+            try:
+                t = ET.parse(path).getroot()
+            except Exception as exc:  # noqa: BLE001
+                print("::warning title=nimbus-xml::%s :: %s" % (name, esc(str(exc))))
+                continue
+            print("::warning title=nimbus-suite::%s tests=%s failures=%s errors=%s" % (
+                t.get("name"), t.get("tests"), t.get("failures"), t.get("errors")))
+            for tc in t.iter("testcase"):
+                for tag in ("failure", "error"):
+                    for f in tc.findall(tag):
+                        msg = f.get("message") or (f.text or "")
+                        print("::error title=nimbus-%s::%s :: %s" % (
+                            tc.get("name"), tag, esc(msg)[:600]))
+    log = os.path.join(os.path.dirname(root.rstrip("/")) or ".", "nimbus-visuals.log")
+    if os.path.exists(log):
+        lines = [l.rstrip() for l in open(log, errors="replace") if l.startswith("[nimbus]")]
+        for l in lines[-12:]:
+            print("::notice title=nimbus-collect::%s" % esc(l)[:300])
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else "nimbus-artifacts")

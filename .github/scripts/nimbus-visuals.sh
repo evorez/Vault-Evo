@@ -61,23 +61,11 @@ adb shell settings put global animator_duration_scale 1 >/dev/null 2>&1 || true
 timeout 30 adb shell "rm -rf ${CAPTURE_DIR}" >/dev/null 2>&1 || true
 timeout 30 adb shell "mkdir -p ${CAPTURE_DIR}" >/dev/null 2>&1 || true
 
-# Scoped storage: the shell user cannot create directories under /sdcard on
-# API 35 unless the app gave it a sub-directory it may write to.  Ask the debug
-# build to create the folder itself (it can: it owns its external dir and, on
-# API 29+, may write to the shared Downloads folder).
-if [ "${NIMBUS_SEED:-0}" = "1" ]; then
-  timeout 300 ./gradlew --no-daemon :app:connectedDebugAndroidTest --stacktrace \
-    -Pandroid.testInstrumentationRunnerArguments.class="in.evorez.vault.app.VisualCaptureTest#globalPrep" \
-    >> "${LOG}" 2>&1 || echo "[nimbus] seed pass exited non-zero (continuing)"
-fi
-
 # 1. Screenshots + performance measurement.
 echo "[nimbus] capturing screenshots and measuring frames"
 timeout 900 ./gradlew --no-daemon :app:connectedDebugAndroidTest --stacktrace \
   -Pandroid.testInstrumentationRunnerArguments.class="in.evorez.vault.app.VisualCaptureTest,in.evorez.vault.app.PerformanceMeasurementTest" \
   >> "${LOG}" 2>&1 || echo "[nimbus] capture suite exited non-zero (continuing)"
-cp -R app/build/outputs/androidTest-results/connected "${OUT}/reports/" 2>/dev/null || true
-
 # 2. Interaction recording: run the driver test with screenrecord in parallel.
 echo "[nimbus] recording interaction"
 adb shell "mkdir -p /sdcard/nimbus-rec" >/dev/null 2>&1 || true
@@ -89,6 +77,9 @@ timeout 300 ./gradlew --no-daemon :app:connectedDebugAndroidTest --stacktrace \
   >> "${LOG}" 2>&1 || echo "[nimbus] interaction driver exited non-zero (continuing)"
 sleep 3
 wait "${REC_PID}" 2>/dev/null || true
+# Results of both gradle runs (JUnit XML) for diagnostics.
+mkdir -p "${OUT}/reports"
+cp -R app/build/outputs/androidTest-results/connected "${OUT}/reports/" 2>/dev/null || true
 timeout 60 adb pull /sdcard/nimbus-rec/nimbus-interaction.mp4 "${OUT}/nimbus-interaction.mp4" >/dev/null 2>&1 || true
 [ -f "${OUT}/nimbus-interaction.mp4" ] || echo "[nimbus] screenrecord produced no file" >> "${OUT}/nimbus-capture-status.txt"
 

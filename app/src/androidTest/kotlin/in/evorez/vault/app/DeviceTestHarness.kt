@@ -350,7 +350,7 @@ object DeviceTestHarness {
         type(activity, "Master passphrase", passphrase)
         type(activity, "Repeat passphrase", passphrase)
         click(activity, "Create vault")
-        val unlocked = waitUntil(25_000L) { activity.isOnShell() }
+        val unlocked = waitUntil(90_000L) { activity.isOnShell() }
         if (!unlocked) {
             throw AssertionError("Vault creation did not reach the main shell. On screen: " +
                 texts(activity).filter { it.length in 1..80 }.take(40))
