@@ -31,6 +31,7 @@ on:
       - app/build.gradle.kts
       - core/build.gradle.kts
       - .github/workflows/device-verification.yml
+      - .github/scripts/**
 
 permissions:
   # contents: write is used only by the NIMBUS visuals job to commit the
