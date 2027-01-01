@@ -109,7 +109,16 @@ class MotionDeviceTest {
         }
         assertTrue("expected 6 interactive shell controls, saw ${interactive.size}", interactive.size >= 6)
         for (v in interactive) {
-            assertTrue("control '${v.text}' must be clickable", v.isClickable)
+            // The device harness (and TalkBack) reach a labelled control through
+            // either the label itself or its nearest clickable ancestor — the
+            // navigation bar wraps each tab's glyph+label in one clickable column.
+            var node: View? = v
+            var found = false
+            while (node != null) {
+                if (node.isClickable) { found = true; break }
+                node = node.parent as? View
+            }
+            assertTrue("control '${v.text}' must be clickable (self or ancestor)", found)
         }
     }
 
