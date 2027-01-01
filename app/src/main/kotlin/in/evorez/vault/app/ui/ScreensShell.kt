@@ -20,7 +20,6 @@ import `in`.evorez.vault.app.ui.design.NimbusSearch
 import `in`.evorez.vault.app.ui.design.OpticalTiers
 import `in`.evorez.vault.app.ui.design.SafeArea
 import `in`.evorez.vault.app.ui.design.nimbusCard
-import `in`.evorez.vault.app.ui.design.nimbusFab
 import `in`.evorez.vault.app.ui.design.nimbusIconButton
 import `in`.evorez.vault.app.ui.design.nimbusSecondaryButton
 import `in`.evorez.vault.app.ui.design.safeAreaSpacer
@@ -81,7 +80,20 @@ fun VaultApp.showShell(frame: FrameLayout) {
     }
     outer.addView(nav)
 
-    val fab = nimbusFab(this) { /* re-pointed per tab below */ }
+    // The creation button.  It is a TextView showing "+" (the exact label the
+    // device suite and TalkBack look for) with the NIMBUS accent material
+    // painted behind it, and the sheet-open state rotates it 45 degrees.
+    val fab = TextView(this).apply {
+        text = "+"
+        textSize = 30f
+        gravity = Gravity.CENTER
+        includeFontPadding = false
+        setTextColor(Ui.Colors.textOnAccent)
+        typeface = Ui.typeface(400)
+        background = Material.accent(app, Nimbus.R_PILL)
+        elevation = Ui.dp(app, 6f).toFloat()
+        press()
+    }
     val fabWrap = FrameLayout(this).apply {
         layoutParams = FrameLayout.LayoutParams(-1, -1)
         isClickable = false

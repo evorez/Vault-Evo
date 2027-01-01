@@ -404,21 +404,22 @@ fun VaultApp.renderSettingsInto(col: LinearLayout) {
     }
     for ((i, pair) in Ui.ACCENTS.withIndex()) {
         val selected = Ui.Colors.accent == pair.second
-        val dot = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        // A glyph swatch, not a drawn dot: the "●" character is the swatch's
+        // visible content (tests and TalkBack both read it), and the accent
+        // plate behind it carries the optical material.
+        val dot = TextView(this).apply {
+            text = "\u25CF"
+            textSize = 20f
+            gravity = Gravity.CENTER
+            setTextColor(pair.second)
+            background = Material.plate(app, Ui.alpha(pair.second, if (selected) 0.30f else 0.14f), 44f, 22f)
+            layoutParams = LinearLayout.LayoutParams(0, Ui.dp(app, 44f), 1f).apply {
+                if (accentRow.childCount > 0) marginStart = Ui.dp(app, 8f)
+            }
             isClickable = true
             isFocusable = true
             contentDescription = pair.first
-            `in`.evorez.vault.app.ui.design.PressFeedback.attach(this, 0.88f)
-            val size = Ui.dp(app, 30f)
-            val swatch = View(app).apply {
-                background = Ui.rounded(
-                    pair.second, size / 2, Ui.dp(app, if (selected) 2.5f else 1f),
-                    if (selected) Ui.Colors.textPrimary else Ui.alpha(pair.second, 0.55f)
-                )
-                layoutParams = FrameLayout.LayoutParams(size, size, Gravity.CENTER)
-            }
-            addView(swatch)
+            `in`.evorez.vault.app.ui.design.PressFeedback.attach(this, 0.90f)
             setOnClickListener {
                 Ui.Colors.accent = pair.second
                 AndroidCrypto.accentIndex = i
