@@ -137,6 +137,12 @@ class NimbusChip(context: Context, label: String, selected: Boolean = false) : T
     var chosen: Boolean = selected
         private set
 
+    /** 0 = glass pill, 1 = accent pill; animated so selection *morphs*. */
+    private var morph = if (selected) 1f else 0f
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val shape = RectF()
+
     init {
         text = label
         textSize = 13f
@@ -144,6 +150,8 @@ class NimbusChip(context: Context, label: String, selected: Boolean = false) : T
         includeFontPadding = false
         typeface = Ui.typeface(560)
         setPadding(Ui.dp(context, 14f), Ui.dp(context, 8f), Ui.dp(context, 14f), Ui.dp(context, 8f))
+        background = null
+        setTextColor(Ui.Colors.textSecondary)
         applyState(false)
         press()
     }
@@ -162,8 +170,42 @@ class NimbusChip(context: Context, label: String, selected: Boolean = false) : T
     }
 
     private fun applyState(animate: Boolean) {
-        background = if (chosen) Material.accent(context, Nimbus.R_CHIP) else Material.glass(context, Nimbus.R_CHIP)
-        setTextColor(if (chosen) Ui.Colors.textOnAccent else Ui.Colors.textSecondary)
+        val target = if (chosen) 1f else 0f
+        if (animate && !Motion.reduceMotion && morph != target) {
+            Motion.spring(morph, target, config = Motion.Spring.SNAPPY, onUpdate = {
+                morph = it.coerceIn(0f, 1f)
+                paintColors()
+                invalidate()
+            })
+        } else {
+            morph = target
+            paintColors()
+            invalidate()
+        }
+    }
+
+    private fun paintColors() {
+        // Text colour crosses from secondary to on-accent with the fill so the
+        // label never sits illegible mid-morph.
+        setTextColor(Ui.mix(Ui.Colors.textSecondary, Ui.Colors.textOnAccent, morph))
+        invalidate()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        shape.set(0f, 0f, w.toFloat(), h.toFloat())
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val r = Ui.dp(context, Nimbus.R_CHIP).toFloat()
+        fill.color = Ui.mix(Ui.Colors.glassFill, Ui.Colors.accent, morph)
+        canvas.drawRoundRect(shape, r, r, fill)
+        if (OpticalTiers.current != OpticalTier.LITE) {
+            rim.color = Ui.mix(Ui.Colors.glassStroke, Ui.alpha(Color.WHITE, 0.22f), morph)
+            rim.strokeWidth = Ui.dp(context, 1f).toFloat()
+            canvas.drawRoundRect(shape, r, r, rim)
+        }
+        super.onDraw(canvas)
     }
 }
 
@@ -345,6 +387,27 @@ class NimbusSwitch(context: Context) : android.widget.CheckBox(context) {
         if (anim == null) { fraction = target; invalidate() }
     }
 
+    /** Thumb stretches horizontally while the finger is down, then settles. */
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                if (!Motion.reduceMotion) {
+                    Motion.spring(pressedStretch, 1f, config = Motion.Spring.SNAPPY, onUpdate = {
+                        pressedStretch = it.coerceIn(0f, 1f); invalidate()
+                    })
+                } else { pressedStretch = 1f; invalidate() }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (!Motion.reduceMotion) {
+                    Motion.spring(pressedStretch, 0f, config = Motion.Spring.BOUNCY, onUpdate = {
+                        pressedStretch = it.coerceIn(0f, 1f); invalidate()
+                    })
+                } else { pressedStretch = 0f; invalidate() }
+            }
+        }
+        return super.onTouchEvent(event)
+    }
+
     override fun onDraw(canvas: Canvas) {
         drawSwitch(canvas)
     }
@@ -369,13 +432,21 @@ class NimbusSwitch(context: Context) : android.widget.CheckBox(context) {
         }
 
         val thumbD = Ui.dp(context, 24f).toFloat()
+        val stretch = Ui.dp(context, 7f) * pressedStretch
         val travel = w - thumbD - Ui.dp(context, 8f)
         val cx = left + Ui.dp(context, 4f) + travel * fraction + thumbD / 2f
         val cy = top + h / 2f
+        // While the finger is down the thumb stretches along the track: a
+        // capsule whose centre moves slightly toward the direction of travel.
+        val rx = thumbD / 2f + stretch / 2f
+        val ry = thumbD / 2f
+        val sx = cx + (if (isChecked) 1f else -1f) * stretch * 0.35f
         thumbShadow.color = Ui.alpha(Color.BLACK, 0.28f)
-        canvas.drawCircle(cx, cy + Ui.dp(context, 1.5f), thumbD / 2f, thumbShadow)
+        rect.set(sx - rx, cy - ry + Ui.dp(context, 1.5f), sx + rx, cy + ry + Ui.dp(context, 1.5f))
+        canvas.drawRoundRect(rect, ry, ry, thumbShadow)
         thumb.color = Color.WHITE
-        canvas.drawCircle(cx, cy, thumbD / 2f, thumb)
+        rect.set(sx - rx, cy - ry, sx + rx, cy + ry)
+        canvas.drawRoundRect(rect, ry, ry, thumb)
     }
 
     /** Accessibility: a switch, not a checkbox. */
@@ -728,6 +799,17 @@ class NimbusField(context: Context, hintText: String, private val multiline: Boo
         )
         ring.strokeWidth = Ui.dp(context, 1f + 1.2f * focusAmount).toFloat()
         canvas.drawRoundRect(rect, r, r, ring)
+        // Focus glow: the ring expands 3dp outward and brightens as the field
+        // gains focus, so the active field reads from across the room.
+        if (focusAmount > 0.01f) {
+            val grow = Ui.dp(context, 3f) * focusAmount
+            ring.color = Ui.alpha(Ui.Colors.accent, 0.22f * focusAmount)
+            ring.strokeWidth = Ui.dp(context, 2.5f).toFloat()
+            canvas.drawRoundRect(
+                rect.left - grow, rect.top - grow, rect.right + grow, rect.bottom + grow,
+                r + grow, r + grow, ring
+            )
+        }
         super.onDraw(canvas)
     }
 

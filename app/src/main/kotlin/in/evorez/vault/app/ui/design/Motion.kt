@@ -1,5 +1,6 @@
 package `in`.evorez.vault.app.ui.design
 
+import `in`.evorez.vault.app.ui.Ui
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.TimeInterpolator
@@ -184,10 +185,23 @@ object Motion {
 object PressFeedback {
 
     private const val KEY_SCALE_PRESSED = 1234561
+    private const val KEY_PRESS_TINT = 1234562
+    private const val KEY_PRESS_TINT_COLOR = 1234563
+
+    /** Marks a control so its press state paints a translucent accent wash over the glass. */
+    fun tintOnPress(view: View, tint: Int = 0) {
+        view.setTag(KEY_PRESS_TINT, true)
+        if (tint != 0) view.setTag(KEY_PRESS_TINT_COLOR, tint)
+    }
 
     fun attach(view: View, pressedScale: Float = 0.97f) {
         view.tag = KEY_SCALE_PRESSED to pressedScale
+        // Velocity tracker: a quick tap releases with a snappier spring, a
+        // slow press releases with the standard one.  The release spring is
+        // therefore driven by how the control was actually touched.
+        val tracker = android.view.VelocityTracker.obtain()
         view.setOnTouchListener { v, e ->
+            runCatching { tracker.addMovement(e) }
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     v.animate().cancel()
@@ -196,13 +210,39 @@ object PressFeedback {
                             .setDuration(90L).setInterpolator(Motion.easeOut).start()
                         v.alpha = 0.86f
                     } else v.alpha = 0.86f
+                    // Press highlight tint on glass controls: a translucent
+                    // accent wash drawn above the control's own glass, removed
+                    // on release.  Opt-in via PressFeedback.tintOnPress().
+                    if (v.getTag(KEY_PRESS_TINT) == true) {
+                        v.foreground = android.graphics.drawable.GradientDrawable().apply {
+                            setColor(Ui.alpha(v.getTag(KEY_PRESS_TINT_COLOR) as? Int ?: Ui.Colors.accent, 0.16f))
+                            cornerRadius = Ui.dp(v.context, 999f).toFloat()
+                        }
+                    }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    var speed = 0f
+                    runCatching {
+                        tracker.computeCurrentVelocity(1000)
+                        val vx = tracker.xVelocity
+                        val vy = tracker.yVelocity
+                        speed = kotlin.math.sqrt(vx * vx + vy * vy)
+                    }
+                    runCatching { tracker.clear() }
                     v.animate().cancel()
+                    val duration = when {
+                        Motion.reduceMotion -> 0L
+                        speed > 2400f -> 140L   // fast flick: snap back
+                        speed > 600f -> 180L
+                        else -> 240L             // settled press: gentle overshoot
+                    }
                     v.animate().scaleX(1f).scaleY(1f)
-                        .setDuration(if (Motion.reduceMotion) 0L else 220L)
+                        .setDuration(duration)
                         .setInterpolator(Motion.easeOutBack).start()
                     v.alpha = 1f
+                    if (v.getTag(KEY_PRESS_TINT) == true) {
+                        v.postDelayed({ v.foreground = null }, 120L)
+                    }
                 }
             }
             false

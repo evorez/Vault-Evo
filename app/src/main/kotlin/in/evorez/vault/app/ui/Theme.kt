@@ -322,6 +322,8 @@ fun View.press(): View = apply {
     isClickable = true
     isFocusable = true
     `in`.evorez.vault.app.ui.design.PressFeedback.attach(this)
+    // Every NIMBUS control opts into the pressed-glass accent wash.
+    `in`.evorez.vault.app.ui.design.PressFeedback.tintOnPress(this)
 }
 
 fun Int.alpha(a: Float): Int = Ui.alpha(this, a)
