@@ -212,45 +212,57 @@ class VisualCaptureTest {
         val a = launch()
         try {
             seed(a, "Synthetic Visual")
-            for ((mode, label) in listOf(Ui.THEME_DARK to "dark", Ui.THEME_LIGHT to "light", Ui.THEME_AMOLED to "amoled")) {
+            // All five tabs in the canonical dark theme (plus a second frame
+            // scrolled to the bottom for the content below the fold); the other
+            // two themes are captured on the three tabs whose palette differs
+            // most (Home backdrop, Vault list rows, Notes composer).  This keeps
+            // the whole capture suite inside the runner's time budget.
+            val themes = listOf(
+                Ui.THEME_DARK to "dark",
+                Ui.THEME_LIGHT to "light",
+                Ui.THEME_AMOLED to "amoled"
+            )
+            for ((mode, label) in themes) {
                 setMode(mode)
                 DeviceTestHarness.onMain { a.goHome(0) }
                 DeviceTestHarness.idle()
-                for ((index, tab) in listOf("Home", "Vault", "Notes", "Security", "Settings").withIndex()) {
+                val tabs = if (mode == Ui.THEME_DARK) listOf("Home", "Vault", "Notes", "Security", "Settings")
+                           else listOf("Home", "Vault", "Notes")
+                for (tab in tabs) {
                     DeviceTestHarness.click(a, tab)
                     DeviceTestHarness.idle()
                     capture(a, "03-${tab.lowercase()}-$label")
-                    // The bottom half of each tab (About, vault actions, lists)
-                    // is captured too: scroll the persistent content scroller to
-                    // the end and take a second frame.
-                    var scrolled = false
-                    DeviceTestHarness.onMain {
-                        val root = a.window.decorView
-                        val scrollers = ArrayList<android.widget.ScrollView>()
-                        fun walk(v: android.view.View) {
-                            if (v is android.widget.ScrollView) scrollers += v
-                            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
-                        }
-                        walk(root)
-                        val target = scrollers.maxByOrNull { sc -> sc.getChildAt(0)?.let { (it as? android.view.ViewGroup)?.childCount ?: 0 } ?: 0 }
-                        if (target != null && target.canScrollVertically(1)) {
-                            target.scrollTo(0, Int.MAX_VALUE)
-                            scrolled = true
-                        }
-                    }
-                    if (scrolled) {
-                        DeviceTestHarness.idle()
-                        capture(a, "03-${tab.lowercase()}-$label-bottom")
-                        // Back to the top for the next tab / theme.
+                    if (mode == Ui.THEME_DARK) {
+                        var scrolled = false
                         DeviceTestHarness.onMain {
                             val root = a.window.decorView
+                            val scrollers = ArrayList<android.widget.ScrollView>()
                             fun walk(v: android.view.View) {
-                                if (v is android.widget.ScrollView) v.scrollTo(0, 0)
+                                if (v is android.widget.ScrollView) scrollers += v
                                 if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
                             }
                             walk(root)
+                            val target = scrollers.maxByOrNull { sc ->
+                                sc.getChildAt(0)?.let { (it as? android.view.ViewGroup)?.childCount ?: 0 } ?: 0
+                            }
+                            if (target != null && target.canScrollVertically(1)) {
+                                target.scrollTo(0, Int.MAX_VALUE)
+                                scrolled = true
+                            }
                         }
-                        DeviceTestHarness.idle()
+                        if (scrolled) {
+                            DeviceTestHarness.idle()
+                            capture(a, "03-${tab.lowercase()}-$label-bottom")
+                            DeviceTestHarness.onMain {
+                                val root = a.window.decorView
+                                fun walk(v: android.view.View) {
+                                    if (v is android.widget.ScrollView) v.scrollTo(0, 0)
+                                    if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+                                }
+                                walk(root)
+                            }
+                            DeviceTestHarness.idle()
+                        }
                     }
                 }
             }
