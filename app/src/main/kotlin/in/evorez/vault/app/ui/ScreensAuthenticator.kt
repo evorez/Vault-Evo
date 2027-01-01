@@ -98,7 +98,9 @@ fun VaultApp.showAuthenticator(frame: FrameLayout) {
                 textSize = 27f
                 typeface = Ui.mono
                 setTextColor(Ui.Colors.textPrimary)
-                letterSpacing = 0.10f
+                // No letter-spacing: the code must read as one exact string.
+                letterSpacing = 0f
+                includeFontPadding = false
             }
             val countdownView = TextView(this).apply {
                 text = "--"; textSize = 12f; setTextColor(Ui.Colors.textTertiary)
@@ -120,7 +122,18 @@ fun VaultApp.showAuthenticator(frame: FrameLayout) {
                     orientation = LinearLayout.VERTICAL
                     layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = Ui.dp(app, 14f) }
                 }
-                textCol.addView(Text.title(app, item.issuer.ifEmpty { item.title }, 14.5f))
+                // Title is the issuer (or the account label when there is no
+                // issuer) as its own TextView; the account label sits under it
+                // when it adds information.  Keeping them separate means either
+                // can be read exactly by TalkBack and by the device suite.
+                val rowTitle = item.issuer.ifEmpty { item.title }
+                textCol.addView(Text.title(app, rowTitle, 14.5f))
+                if (item.title.isNotBlank() && item.title != rowTitle) {
+                    textCol.addView(Text.body(app, item.title, 12f, Ui.Colors.textTertiary).apply {
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    })
+                }
                 textCol.addView(spacer(4f))
                 textCol.addView(codeView)
                 textCol.addView(spacer(4f))
@@ -160,8 +173,11 @@ fun VaultApp.showAuthenticator(frame: FrameLayout) {
         for ((group, items) in sections) {
             if (items.isEmpty()) continue
             col.addView(Text.label(this, group?.name?.uppercase() ?: "UNGROUPED"))
-            col.addView(spacer(6f))
-            for (item in items) addRow(item)
+            col.addView(spacer(8f))
+            for (item in items) {
+                addRow(item)
+                col.addView(spacer(10f))
+            }
             col.addView(spacer(6f))
         }
 
@@ -294,20 +310,21 @@ private fun VaultApp.showOtpActions(item: TotpItem) {
         isFillViewport = true
         setBackgroundColor(0x00000000)
     }
-    val frame = root ?: return
-    render {
+    render { frame ->
         frame.removeAllViews()
         frame.addView(scroll)
         val col = column()
         scroll.addView(col)
 
-        col.addView(Text.label(this@showOtpActions, "Authenticator entry"))
+        col.addView(`in`.evorez.vault.app.ui.design.nimbusBackButton(this, "Back") { render { showAuthenticator(it) } })
+        col.addView(spacer(14f))
+        col.addView(Text.label(this, "Authenticator entry"))
         col.addView(spacer(6f))
-        col.addView(Text.title(this@showOtpActions, item.issuer.ifEmpty { item.title }, 22f))
-        col.addView(spacer(4f))
-        col.addView(Text.body(this@showOtpActions,
+        col.addView(Text.title(this, item.issuer.ifEmpty { item.title }, 22f))
+        col.addView(spacer(10f))
+        col.addView(card(Text.body(this,
             "Type: ${item.kind.uppercase()} · ${item.digits} digits · ${item.period} s · ${item.algorithm.wire}",
-            12.5f, Ui.Colors.textTertiary))
+            12.5f, Ui.Colors.textSecondary)))
         col.addView(spacer(14f))
 
         col.addView(primaryButton("Copy current code") {

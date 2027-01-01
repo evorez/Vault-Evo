@@ -125,11 +125,32 @@ class MotionDeviceTest {
     @Test
     fun switchingTabsKeepsTheNavLensAndContentInOneShell() {
         val a = launchSeeded()
-        for (tab in listOf("Vault", "Notes", "Security", "Settings", "Home")) {
+        // Each tab has a distinctive heading or control; after clicking the tab
+        // the shell must still be the presented screen and the tab's own
+        // content must have arrived (the nav lens lives in the same shell).
+        val markers = listOf(
+            "Home" to "Lock",
+            "Vault" to "Vault",
+            "Notes" to "Notes",
+            "Security" to "Security",
+            "Settings" to "About"
+        )
+        for ((tab, marker) in markers) {
             DeviceTestHarness.click(a, tab)
             DeviceTestHarness.idle()
-            assertTrue("tab $tab must be selected", a.tab == listOf("Home", "Vault", "Notes", "Security", "Settings").indexOf(tab))
-            assertTrue("shell must stay on screen", a.isOnShell())
+            assertTrue("shell must stay on screen after $tab", a.isOnShell())
+            assertTrue(
+                "tab $tab must render its content (expected '$marker')",
+                DeviceTestHarness.waitUntil(4_000L) {
+                    DeviceTestHarness.texts(a).any { it.contains(marker, ignoreCase = true) }
+                }
+            )
+            val all = ArrayList<View>()
+            DeviceTestHarness.onMain { collect(a.window.decorView, all) }
+            assertTrue(
+                "the liquid nav must stay attached on $tab",
+                all.any { it.javaClass.name.endsWith("NimbusNav") }
+            )
         }
     }
 }

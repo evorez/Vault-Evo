@@ -180,7 +180,7 @@ class VisualCaptureTest {
             seed(a, "Synthetic Visual")
             for ((mode, label) in listOf(Ui.THEME_DARK to "dark", Ui.THEME_LIGHT to "light", Ui.THEME_AMOLED to "amoled")) {
                 setMode(mode)
-                a.goHome(0)
+                DeviceTestHarness.onMain { a.goHome(0) }
                 DeviceTestHarness.idle()
                 for ((index, tab) in listOf("Home", "Vault", "Notes", "Security", "Settings").withIndex()) {
                     DeviceTestHarness.click(a, tab)
@@ -200,7 +200,7 @@ class VisualCaptureTest {
         val a = launch()
         try {
             seed(a, "Synthetic Visual")
-            a.goHome(0)
+            DeviceTestHarness.onMain { a.goHome(0) }
             DeviceTestHarness.idle()
             DeviceTestHarness.click(a, "Generate")
             DeviceTestHarness.awaitText(a, "Password generator")
@@ -215,7 +215,11 @@ class VisualCaptureTest {
             DeviceTestHarness.onMain {
                 a.showContextMenu(
                     "Synthetic Bank",
-                    listOf("Edit" to {}, "Add to favourites" to {}, "Move to trash" to {}),
+                    listOf<Pair<String, () -> Unit>>(
+                        "Edit" to {},
+                        "Add to favourites" to {},
+                        "Move to trash" to {}
+                    ),
                     destructive = setOf("Move to trash")
                 )
             }
