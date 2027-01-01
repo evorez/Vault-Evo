@@ -2,6 +2,8 @@ package `in`.evorez.vault.app.ui
 
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import `in`.evorez.vault.app.ui.design.nimbusBackButton
+import `in`.evorez.vault.app.ui.design.nimbusScroll
 import `in`.evorez.vault.core.audit.AuditLog
 import `in`.evorez.vault.core.io.Kdbx
 import `in`.evorez.vault.core.model.LoginItem
@@ -19,38 +21,34 @@ var pendingKdbxName: String = ""
  * only then chooses to merge the logins into the open vault.
  */
 fun VaultApp.showKdbxImport(frame: FrameLayout) {
-    val app = this
     val vault = vault ?: return
     val bytes = pendingKdbxBytes
     if (bytes == null) {
         render { showImport(it) }
         return
     }
-    val scroll = android.widget.ScrollView(this).apply {
-        isFillViewport = true
-        setBackgroundColor(0x00000000)
-        addView(column())
-    }
-    frame.addView(scroll)
-    val col = scroll.getChildAt(0) as LinearLayout
+    val col = column()
+    frame.addView(nimbusScroll(this) { col })
 
+    col.addView(nimbusBackButton(this, "Back") { pendingKdbxBytes = null; render { showImport(it) } })
+    col.addView(spacer(14f))
     col.addView(Text.label(this, "KDBX import"))
     col.addView(spacer(6f))
-    col.addView(Text.title(this, pendingKdbxName.ifBlank { "Keepass database" }, 20f))
-    col.addView(spacer(8f))
+    col.addView(Text.title(this, pendingKdbxName.ifBlank { "Keepass database" }, 22f))
+    col.addView(spacer(10f))
 
     if (!Kdbx.available) {
-        col.addView(Text.body(this,
+        col.addView(card(Text.body(this,
             "KDBX support is provided by the maintained Kotpass library, which is only available in the Gradle/CI build. This build cannot read KDBX files.",
-            13f, Ui.Colors.warning))
+            13f, Ui.Colors.warning)))
         col.addView(spacer(12f))
         col.addView(secondaryButton("Back") { pendingKdbxBytes = null; render { showImport(it) } }
             .also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
         return
     }
 
-    col.addView(Text.body(this, "Enter the database's master passphrase. It is used only to decrypt this file.", 12.5f, Ui.Colors.textSecondary))
-    col.addView(spacer(10f))
+    col.addView(card(Text.body(this, "Enter the database's master passphrase. It is used only to decrypt this file.", 12.5f, Ui.Colors.textSecondary)))
+    col.addView(spacer(14f))
     val passField = field("Master passphrase", "", password = true)
     col.addView(passField)
     col.addView(spacer(10f))

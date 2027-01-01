@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import `in`.evorez.vault.app.ui.design.nimbusBackButton
+import `in`.evorez.vault.app.ui.design.nimbusScroll
 import `in`.evorez.vault.core.audit.AuditLog
 import `in`.evorez.vault.core.io.Kdbx
 import java.io.File
@@ -19,27 +21,24 @@ import java.io.File
 fun VaultApp.showKdbxExport(frame: FrameLayout) {
     val app = this
     val vault = vault ?: return
-    val scroll = android.widget.ScrollView(this).apply {
-        isFillViewport = true
-        setBackgroundColor(0x00000000)
-        addView(column())
-    }
-    frame.addView(scroll)
-    val col = scroll.getChildAt(0) as LinearLayout
+    val col = column()
+    frame.addView(nimbusScroll(this) { col })
 
+    col.addView(nimbusBackButton(this, "Back") { goHome(4) })
+    col.addView(spacer(14f))
     col.addView(Text.label(this, "KDBX export"))
     col.addView(spacer(6f))
     col.addView(Text.title(this, "Export to KeePass", 22f))
-    col.addView(spacer(8f))
-    col.addView(Text.body(this,
+    col.addView(spacer(10f))
+    col.addView(card(Text.body(this,
         "Writes a KDBX 4.1 database you can open in KeePass, KeePassXC or KeePassDX. Logins, notes, folders and TOTP secrets are included; passkeys and attachments are not.",
-        12.5f, Ui.Colors.textSecondary))
-    col.addView(spacer(12f))
+        12.5f, Ui.Colors.textSecondary)))
+    col.addView(spacer(14f))
 
     if (!Kdbx.available) {
-        col.addView(Text.body(this,
+        col.addView(card(Text.body(this,
             "KDBX support is provided by the maintained Kotpass library, which is only available in the Gradle/CI build. This build cannot write KDBX files.",
-            13f, Ui.Colors.warning))
+            13f, Ui.Colors.warning)))
         col.addView(spacer(12f))
         col.addView(secondaryButton("Back") { goHome(4) }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
         return

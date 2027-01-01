@@ -1,11 +1,11 @@
 package `in`.evorez.vault.app.ui
 
-import android.graphics.Typeface
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
 import `in`.evorez.vault.app.security.AndroidCrypto
+import `in`.evorez.vault.app.ui.design.nimbusBackButton
+import `in`.evorez.vault.app.ui.design.nimbusScroll
+import `in`.evorez.vault.app.ui.design.nimbusSwitchRow
 import `in`.evorez.vault.core.crypto.KeyFile
 
 /**
@@ -19,28 +19,21 @@ import `in`.evorez.vault.core.crypto.KeyFile
 fun VaultApp.showRekey(frame: FrameLayout) {
     val app = this
     val vault = vault ?: return
-    val scroll = ScrollView(this).also { it.isFillViewport = true; it.setBackgroundColor(0x00000000) }
-    frame.addView(scroll)
     val col = column()
-    scroll.addView(col)
+    frame.addView(nimbusScroll(this) { col })
 
-    col.addView(spacer(18f))
-    col.addView(TextView(this).apply {
-        text = "CHANGE PASSPHRASE"
-        textSize = 12f
-        letterSpacing = 0.3f
-        setTextColor(Ui.Colors.accent)
-        typeface = Ui.typeface(Typeface.BOLD)
-    })
-    col.addView(spacer(8f))
+    col.addView(nimbusBackButton(this, "Back") { goHome(4) })
+    col.addView(spacer(14f))
+    col.addView(Text.label(this, "Change passphrase"))
+    col.addView(spacer(6f))
     col.addView(Text.title(this, "Re-key ${vault.name}", 24f))
-    col.addView(spacer(8f))
-    col.addView(Text.body(this,
+    col.addView(spacer(10f))
+    col.addView(card(Text.body(this,
         "The vault is re-encrypted under the new passphrase with a fresh salt and a new random " +
             "content key. The old passphrase stops working immediately. Biometric unlock, if it " +
             "was on, is turned off because it was tied to the old key.",
-        13f, Ui.Colors.textSecondary))
-    col.addView(spacer(18f))
+        12.5f, Ui.Colors.textSecondary)))
+    col.addView(spacer(14f))
 
     val currentField = field("Current passphrase", password = true)
     col.addView(currentField)
@@ -50,17 +43,14 @@ fun VaultApp.showRekey(frame: FrameLayout) {
     col.addView(spacer(10f))
     val confirmField = field("Repeat new passphrase", password = true)
     col.addView(confirmField)
-    col.addView(spacer(12f))
+    col.addView(spacer(10f))
 
     var useNewKeyFile = false
-    val keyFileCheck = android.widget.CheckBox(this).apply {
-        text = "Generate a new key file as well"
-        setTextColor(Ui.Colors.textPrimary)
-        textSize = 14f
-        isChecked = false
-        setOnCheckedChangeListener { _, checked -> useNewKeyFile = checked }
-    }
-    col.addView(keyFileCheck)
+    col.addView(nimbusSwitchRow(
+        this, "Generate a new key file as well",
+        "Replaces any previous key file for this vault",
+        checked = false
+    ) { checked -> useNewKeyFile = checked })
     col.addView(spacer(8f))
     col.addView(Text.body(this,
         "A new key file replaces any previous key file for this vault. Keep it somewhere safe: " +
