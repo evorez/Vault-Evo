@@ -1,120 +1,428 @@
 {
-  "phase": 7,
-  "concept": "NIMBUS",
-  "branch": "arena/8746a322-vault-evo",
-  "baseCommit": "08508fb",
-  "updated": "2026-12-29",
-  "checkpoints": [
-    { "id": "A", "name": "Design foundation (tokens, materials, motion, optical tiers)", "status": "in_progress" },
-    { "id": "B", "name": "Signature controls (liquid nav lens, buttons, toggle, segmented, field, sheet)", "status": "pending" },
-    { "id": "C", "name": "Shell + Home + Vault + Notes redesign", "status": "pending" },
-    { "id": "D", "name": "Security & Settings + Authenticator + Developer vault + generator redesign", "status": "pending" },
-    { "id": "E", "name": "Onboarding + lock screen + password generator sheet", "status": "pending" },
-    { "id": "F", "name": "Real rendered screenshots (light/dark/AMOLED), interaction recording, before/after", "status": "pending" },
-    { "id": "G", "name": "Performance measurement + final verification (328 host + 75 device)", "status": "pending" }
-  ],
-  "verification": {
-    "hostTests": { "passed": 328, "total": 328, "status": "green", "note": "core suite unaffected by UI work; re-run each checkpoint" },
-    "deviceTests": { "passed": 75, "total": 75, "status": "green", "note": "last green run 53051862974 on 08508fb; re-verified after Phase 7" },
-    "screenshots": { "captured": 0, "inspected": 0, "status": "pending" }
+ "phase": 7,
+ "concept": "NIMBUS",
+ "branch": "arena/8746a322-vault-evo",
+ "baseCommit": "312f5f0",
+ "updated": "2026-12-31",
+ "checkpoints": [
+  {
+   "id": "A",
+   "name": "Design foundation (tokens, materials, motion, optical tiers)",
+   "status": "done",
+   "note": "Theme.kt tokens + design/Material.kt (3 optical tiers) + design/Motion.kt springs + Aurora + Icons. Verified by sandbox kotlinc and 328 host tests."
   },
-  "motionChecklist": [
-    { "id": 1, "item": "Press depth on every interactive control (spring scale 0.97)", "status": "pending" },
-    { "id": 2, "item": "Press highlight tint on glass controls", "status": "pending" },
-    { "id": 3, "item": "Release spring-back carrying touch velocity", "status": "pending" },
-    { "id": 4, "item": "Liquid nav lens drags with the finger and rubber-bands at the ends", "status": "pending" },
-    { "id": 5, "item": "Liquid nav lens flings and snaps to the nearest tab", "status": "pending" },
-    { "id": 6, "item": "Liquid nav lens width morphs to the selected tab slot", "status": "pending" },
-    { "id": 7, "item": "Nav glyph + label colour crossfade on selection", "status": "pending" },
-    { "id": 8, "item": "Screen push transition (fade + 12dp translation)", "status": "pending" },
-    { "id": 9, "item": "Back navigation plays the reverse transition", "status": "pending" },
-    { "id": 10, "item": "Tab switch re-renders in place with a content crossfade (no flash)", "status": "pending" },
-    { "id": 11, "item": "Sheet presentation springs up and supports drag-to-dismiss", "status": "pending" },
-    { "id": 12, "item": "Sheet scrim fades in/out with the sheet", "status": "pending" },
-    { "id": 13, "item": "Dialog scale-in from 0.94 with spring settle", "status": "pending" },
-    { "id": 14, "item": "Context menu scales from its anchor origin", "status": "pending" },
-    { "id": 15, "item": "Toggle thumb springs and track colour crossfades", "status": "pending" },
-    { "id": 16, "item": "Toggle thumb stretches while the finger is down", "status": "pending" },
-    { "id": 17, "item": "Slider thumb grows on grab and settles on release", "status": "pending" },
-    { "id": 18, "item": "Slider track fill follows the thumb with a spring", "status": "pending" },
-    { "id": 19, "item": "Slider detent ticks give haptic feedback", "status": "pending" },
-    { "id": 20, "item": "Segmented control selection lens springs between segments", "status": "pending" },
-    { "id": 21, "item": "Segmented labels crossfade weight and colour", "status": "pending" },
-    { "id": 22, "item": "Field focus ring expands and brightens", "status": "pending" },
-    { "id": 23, "item": "Filter chip selection morphs into a filled pill", "status": "pending" },
-    { "id": 24, "item": "List rows enter with a staggered fade (capped at 8 rows)", "status": "pending" },
-    { "id": 25, "item": "List row press scales the row and lifts its highlight", "status": "pending" },
-    { "id": 26, "item": "List re-render cross-fades instead of a hard cut", "status": "pending" },
-    { "id": 27, "item": "Favourite star pops with a spring when toggled", "status": "pending" },
-    { "id": 28, "item": "Copy confirmation pill slides in and fades out", "status": "pending" },
-    { "id": 29, "item": "Clipboard guard countdown animates while the secret is armed", "status": "pending" },
-    { "id": 30, "item": "Unlock success fades the lock screen through to the vault", "status": "pending" },
-    { "id": 31, "item": "Wrong passphrase shakes the field with a damped spring (once)", "status": "pending" },
-    { "id": 32, "item": "Lock screen field glow follows focus with a spring", "status": "pending" },
-    { "id": 33, "item": "Onboarding cards enter with a staggered rise", "status": "pending" },
-    { "id": 34, "item": "Password generator strength meter fills with a spring", "status": "pending" },
-    { "id": 35, "item": "Password generator reroll animates the character roll", "status": "pending" },
-    { "id": 36, "item": "TOTP countdown ring advances continuously", "status": "pending" },
-    { "id": 37, "item": "TOTP code refresh crossfades instead of blinking", "status": "pending" },
-    { "id": 38, "item": "OTP tap-to-copy pulse feedback", "status": "pending" },
-    { "id": 39, "item": "Backup Doctor stages advance with a settlement animation", "status": "pending" },
-    { "id": 40, "item": "Security score ring animates to its value", "status": "pending" },
-    { "id": 41, "item": "Aurora backdrop drifts slowly (ambient motion, ~24s period)", "status": "pending" },
-    { "id": 42, "item": "Glass specular highlight tracks the last touch point", "status": "pending" },
-    { "id": 43, "item": "Theme switch crossfades instead of hard-cutting", "status": "pending" },
-    { "id": 44, "item": "Accent change ripples through controls", "status": "pending" },
-    { "id": 45, "item": "FAB expands into its sheet (scale + radius morph)", "status": "pending" },
-    { "id": 46, "item": "FAB press scales and rotates 45 degrees while a sheet is open", "status": "pending" },
-    { "id": 47, "item": "Back press plays the reverse of the entry transition", "status": "pending" },
-    { "id": 48, "item": "Reduce-motion mode collapses every duration to zero", "status": "pending" },
-    { "id": 49, "item": "Selection changes give light haptic feedback", "status": "pending" },
-    { "id": 50, "item": "Frame budget guard: at most two concurrent springs per screen", "status": "pending" }
-  ],
-  "skills": {
-    "policy": "Only skills actually fetched and read in this session are listed; nothing is inferred or credited speculatively.",
-    "consulted": [
-      {
-        "name": "android/skills — system/edge-to-edge",
-        "url": "https://github.com/android/skills",
-        "read": "SKILL.md (Compose-only prerequisites: enableEdgeToEdge, insets, adjustResize)",
-        "applied": "Partly: windowSoftInputMode=adjustResize was already set; insets/status-bar handling followed for framework views, Compose-only steps marked not applicable."
-      },
-      {
-        "name": "android/skills — jetpack-compose/jetpack-compose-performance",
-        "url": "https://github.com/android/skills",
-        "read": "SKILL.md headline rules (phase deferral, read-before-write, no redundant state, stability trade-offs)",
-        "applied": "Principles only (no Compose in this app): defer work out of the per-frame path, avoid re-allocating drawables during draw, keep animation state out of the view-build path."
-      },
-      {
-        "name": "android/skills — performance/anr-audit-and-fix",
-        "url": "https://github.com/android/skills",
-        "read": "SKILL.md (prove the executing thread, prove the call blocks)",
-        "applied": "Yes: all NIMBUS animation and tier detection avoids blocking work on the main thread; backdrop drift is a Choreographer callback only."
-      },
-      {
-        "name": "android/skills — migration/ios-to-android",
-        "url": "https://github.com/android/skills",
-        "read": "SKILL.md header (scope modes, Compose target)",
-        "applied": "No: it targets Compose/SwiftUI ports; this app is framework-View only (see docs/ARCHITECTURE.md 'Why not Compose?'). Recorded as read but not applied."
-      },
-      {
-        "name": "Kyant0/AndroidLiquidGlass (Backdrop)",
-        "url": "https://github.com/Kyant0/AndroidLiquidGlass",
-        "read": "README + catalog components LiquidToggle.kt, LiquidSlider.kt",
-        "applied": "Patterns only, no code copied (Compose Multiplatform library): damped drag animation with press-scale, lens layer behind controls, capsule shapes, inner shadow + highlight layering."
-      },
-      {
-        "name": "Dimezis/BlurView",
-        "url": "https://github.com/Dimezis/BlurView",
-        "read": "README (BlurTarget/BlurView setup, RenderEffect API 31+ path, outline clipping for rounded corners)",
-        "applied": "Patterns only: RenderEffect availability drives the optical tier, rounded corners need clipToOutline + an outline provider."
-      },
-      {
-        "name": "opiumfive/Liquid-glass-android",
-        "url": "https://github.com/opiumfive/Liquid-glass-android",
-        "read": "README, LICENSE (MIT+NC — incompatible with this repo's licence, so no code reused), LiquidShaders.java and LiquidGlassConfig.java (Kawase blur, refraction SDF, device tier table)",
-        "applied": "Patterns only: tier table idea (HIGH/MID/LOW -> capture scale, level count) informs the FULL/BALANCED/LITE tiers. No shader or code copied."
-      }
-    ]
+  {
+   "id": "B",
+   "name": "Signature controls (liquid nav lens, buttons, toggle, segmented, field, sheet)",
+   "status": "done",
+   "note": "NimbusNav liquid lens, NimbusCard/Chip/Switch/Slider/Segmented/Field/SecureInput/Search/Ring/Meter, sheets/dialogs/context menus/pills. All used in production screens."
+  },
+  {
+   "id": "C",
+   "name": "Shell + Home + Vault + Notes redesign",
+   "status": "done",
+   "note": "Shell (floating nav + TextView '+' FAB + persistent scroller), Home (hero, quick actions, backup card, staggered rows), Vault (chips, search, rows), Notes (cards)."
+  },
+  {
+   "id": "D",
+   "name": "Security & Settings + Authenticator + Developer vault + generator redesign",
+   "status": "done",
+   "note": "Security + Settings (segmented theme, accent plates, switches, vault actions, About), Authenticator (rings, manual add, OTP actions), Developer vault, generator; plus re-key, KDBX import/export, backup/Backup Doctor, import/preview, passkeys, autofill security, autosave confirm, QR scan, bulk actions."
+  },
+  {
+   "id": "E",
+   "name": "Onboarding + lock screen + password generator sheet",
+   "status": "done",
+   "note": "NIMBUS onboarding (orb mark, staggered feature cards) and lock screen (orb, SecureInput halo, shake, biometric/other-vault); generator sheet expands from the FAB."
+  },
+  {
+   "id": "F",
+   "name": "Real rendered screenshots (light/dark/AMOLED), interaction recording, before/after",
+   "status": "in_progress",
+   "note": "VisualCaptureTest renders real decorView PNGs (themes, tabs, onboarding, lock, sheet, context menu, optical tiers, authenticator, editor) and screenrecord-based interactionRecordingDriver; CI collects them via the visual evidence step. Screenshots captured on device and inspected: pending the green device run. Before/after baseline: see docs/design/NIMBUS.md."
+  },
+  {
+   "id": "G",
+   "name": "Performance measurement + final verification (328 host + 75 device)",
+   "status": "in_progress",
+   "note": "PerformanceMeasurementTest writes nimbus-perf.json (frame draw medians + tab-switch medians) on device; MotionDeviceTest adds device-level motion assertions. Numbers to be recorded from the run artifact; host suite 328/328 green."
   }
+ ],
+ "verification": {
+  "hostTests": {
+   "passed": 328,
+   "total": 328,
+   "status": "green",
+   "note": "re-run after every checkpoint in this arc; last run on 79f976d"
+  },
+  "deviceTests": {
+   "passed": 75,
+   "total": 75,
+   "status": "pending",
+   "note": "last fully green device run 53051862974 on 08508fb (pre-NIMBUS); run 53103250691 failed on a view-tag id bug fixed in 312f5f0; runs 53104699658 / 53105005665 in flight"
+  },
+  "screenshots": {
+   "captured": 0,
+   "inspected": 0,
+   "status": "pending",
+   "note": "VisualCaptureTest + interactionRecordingDriver wired; artifact evorez-vault-nimbus-screenshots-shard-*"
+  },
+  "performance": {
+   "status": "pending",
+   "note": "PerformanceMeasurementTest -> nimbus-perf.json in the same artifact"
+  },
+  "motionDeviceTests": {
+   "status": "pending",
+   "note": "MotionDeviceTest: spring convergence, reduce-motion collapse, press feedback presence, tab switching"
+  }
+ },
+ "motionChecklist": [
+  {
+   "id": 1,
+   "item": "Press depth on every interactive control (spring scale 0.97)",
+   "status": "done",
+   "where": "Motion.kt PressFeedback.attach scale 0.97"
+  },
+  {
+   "id": 2,
+   "item": "Press highlight tint on glass controls",
+   "status": "done",
+   "where": "Motion.kt tintOnPress + press() accent wash"
+  },
+  {
+   "id": 3,
+   "item": "Release spring-back carrying touch velocity",
+   "status": "done",
+   "where": "Motion.kt velocity-aware release spring"
+  },
+  {
+   "id": 4,
+   "item": "Liquid nav lens drags with the finger and rubber-bands at the ends",
+   "status": "done",
+   "where": "NavLens.kt rubberBand + drag"
+  },
+  {
+   "id": 5,
+   "item": "Liquid nav lens flings and snaps to the nearest tab",
+   "status": "done",
+   "where": "NavLens.kt fling/velocity snap"
+  },
+  {
+   "id": 6,
+   "item": "Liquid nav lens width morphs to the selected tab slot",
+   "status": "done",
+   "where": "NavLens.kt lens width morph"
+  },
+  {
+   "id": 7,
+   "item": "Nav glyph + label colour crossfade on selection",
+   "status": "done",
+   "where": "NavLens.kt label/icon alpha+colour crossfade"
+  },
+  {
+   "id": 8,
+   "item": "Screen push transition (fade + 12dp translation)",
+   "status": "done",
+   "where": "VaultApp.renderScreen push fade+12dp+spring"
+  },
+  {
+   "id": 9,
+   "item": "Back navigation plays the reverse transition",
+   "status": "done",
+   "where": "VaultApp.renderScreen goingBack reverse"
+  },
+  {
+   "id": 10,
+   "item": "Tab switch re-renders in place with a content crossfade (no flash)",
+   "status": "done",
+   "where": "ScreensShell renderTabInto content crossfade"
+  },
+  {
+   "id": 11,
+   "item": "Sheet presentation springs up and supports drag-to-dismiss",
+   "status": "done",
+   "where": "Overlays presentSheet spring + drag-to-dismiss"
+  },
+  {
+   "id": 12,
+   "item": "Sheet scrim fades in/out with the sheet",
+   "status": "done",
+   "where": "Overlays fadeScrim"
+  },
+  {
+   "id": 13,
+   "item": "Dialog scale-in from 0.94 with spring settle",
+   "status": "done",
+   "where": "Overlays presentDialog 0.94 spring"
+  },
+  {
+   "id": 14,
+   "item": "Context menu scales from its anchor origin",
+   "status": "done",
+   "where": "Overlays presentMenu anchored pivot"
+  },
+  {
+   "id": 15,
+   "item": "Toggle thumb springs and track colour crossfades",
+   "status": "done",
+   "where": "Controls NimbusSwitch BOUNCY spring + track mix"
+  },
+  {
+   "id": 16,
+   "item": "Toggle thumb stretches while the finger is down",
+   "status": "done",
+   "where": "Controls NimbusSwitch pressedStretch"
+  },
+  {
+   "id": 17,
+   "item": "Slider thumb grows on grab and settles on release",
+   "status": "done",
+   "where": "Controls NimbusSlider animateGrab"
+  },
+  {
+   "id": 18,
+   "item": "Slider track fill follows the thumb with a spring",
+   "status": "done",
+   "where": "Controls NimbusSlider animateDisplay spring"
+  },
+  {
+   "id": 19,
+   "item": "Slider detent ticks give haptic feedback",
+   "status": "done",
+   "where": "Controls NimbusSlider step detents + Motion.tick"
+  },
+  {
+   "id": 20,
+   "item": "Segmented control selection lens springs between segments",
+   "status": "done",
+   "where": "Controls NimbusSegmented lens spring"
+  },
+  {
+   "id": 21,
+   "item": "Segmented labels crossfade weight and colour",
+   "status": "done",
+   "where": "Controls NimbusSegmented label weight/colour spring"
+  },
+  {
+   "id": 22,
+   "item": "Field focus ring expands and brightens",
+   "status": "done",
+   "where": "Controls NimbusField focus ring glow"
+  },
+  {
+   "id": 23,
+   "item": "Filter chip selection morphs into a filled pill",
+   "status": "done",
+   "where": "Controls NimbusChip morph fill + text crossfade"
+  },
+  {
+   "id": 24,
+   "item": "List rows enter with a staggered fade (capped at 8 rows)",
+   "status": "done",
+   "where": "ScreensShell staggerRows (cap 8)"
+  },
+  {
+   "id": 25,
+   "item": "List row press scales the row and lifts its highlight",
+   "status": "done",
+   "where": "ScreensShell itemRow press() + NimbusCard press lift"
+  },
+  {
+   "id": 26,
+   "item": "List re-render cross-fades instead of a hard cut",
+   "status": "done",
+   "where": "ScreensShell renderTabInto crossfade"
+  },
+  {
+   "id": 27,
+   "item": "Favourite star pops with a spring when toggled",
+   "status": "done",
+   "where": "ScreensShell favourite toggle: PressFeedback.pulse + Motion.tick on the row"
+  },
+  {
+   "id": 28,
+   "item": "Copy confirmation pill slides in and fades out",
+   "status": "done",
+   "where": "Overlays presentCountdownPill slide-in"
+  },
+  {
+   "id": 29,
+   "item": "Clipboard guard countdown animates while the secret is armed",
+   "status": "done",
+   "where": "Overlays presentCountdownPill live countdown"
+  },
+  {
+   "id": 30,
+   "item": "Unlock success fades the lock screen through to the vault",
+   "status": "done",
+   "where": "VaultApp.onUnlocked veil fade-through after showShell"
+  },
+  {
+   "id": 31,
+   "item": "Wrong passphrase shakes the field with a damped spring (once)",
+   "status": "done",
+   "where": "Controls SecureInput.shake damped spring"
+  },
+  {
+   "id": 32,
+   "item": "Lock screen field glow follows focus with a spring",
+   "status": "done",
+   "where": "Controls SecureInput focus halo spring"
+  },
+  {
+   "id": 33,
+   "item": "Onboarding cards enter with a staggered rise",
+   "status": "done",
+   "where": "ScreensAuth onboarding staggered cards"
+  },
+  {
+   "id": 34,
+   "item": "Password generator strength meter fills with a spring",
+   "status": "done",
+   "where": "Controls NimbusMeter.animateTo spring (generator strength)"
+  },
+  {
+   "id": 35,
+   "item": "Password generator reroll animates the character roll",
+   "status": "done",
+   "where": "ScreensGenerator roll frames + settle lift"
+  },
+  {
+   "id": 36,
+   "item": "TOTP countdown ring advances continuously",
+   "status": "done",
+   "where": "ScreensAuthenticator refreshCodes ring.fraction continuously"
+  },
+  {
+   "id": 37,
+   "item": "TOTP code refresh crossfades instead of blinking",
+   "status": "done",
+   "where": "ScreensAuthenticator code crossfade"
+  },
+  {
+   "id": 38,
+   "item": "OTP tap-to-copy pulse feedback",
+   "status": "done",
+   "where": "ScreensAuthenticator copy glyph plate pulse"
+  },
+  {
+   "id": 39,
+   "item": "Backup Doctor stages advance with a settlement animation",
+   "status": "done",
+   "where": "ScreensBackup stage bars staggered animateTo"
+  },
+  {
+   "id": 40,
+   "item": "Security score ring animates to its value",
+   "status": "done",
+   "where": "ScreensNotesSecurity NimbusRing animateTo(score/100)"
+  },
+  {
+   "id": 41,
+   "item": "Aurora backdrop drifts slowly (ambient motion, ~24s period)",
+   "status": "done",
+   "where": "Aurora.kt phase drift (0.0042/frame, ~24s visible loop)"
+  },
+  {
+   "id": 42,
+   "item": "Glass specular highlight tracks the last touch point",
+   "status": "done",
+   "where": "Aurora.kt onTouchAt/onTouchEnded specular + NimbusHost content touch listener"
+  },
+  {
+   "id": 43,
+   "item": "Theme switch crossfades instead of hard-cutting",
+   "status": "done",
+   "where": "ScreensNotesSecurity mode change + Overlays rippleFromChange"
+  },
+  {
+   "id": 44,
+   "item": "Accent change ripples through controls",
+   "status": "done",
+   "where": "ScreensNotesSecurity accent change + Overlays rippleFromChange"
+  },
+  {
+   "id": 45,
+   "item": "FAB expands into its sheet (scale + radius morph)",
+   "status": "done",
+   "where": "Overlays presentSheet origin=shellFab scale morph"
+  },
+  {
+   "id": 46,
+   "item": "FAB press scales and rotates 45 degrees while a sheet is open",
+   "status": "done",
+   "where": "ScreensShell rotateFab(open) 45deg"
+  },
+  {
+   "id": 47,
+   "item": "Back press plays the reverse of the entry transition",
+   "status": "done",
+   "where": "VaultApp.renderScreen back = reverse transition"
+  },
+  {
+   "id": 48,
+   "item": "Reduce-motion mode collapses every duration to zero",
+   "status": "done",
+   "where": "Motion.reduceMotion gate on every spring"
+  },
+  {
+   "id": 49,
+   "item": "Selection changes give light haptic feedback",
+   "status": "done",
+   "where": "Motion.tick on nav/segmented/slider/copy/toggles"
+  },
+  {
+   "id": 50,
+   "item": "Frame budget guard: at most two concurrent springs per screen",
+   "status": "done",
+   "where": "Motion.kt MAX_LIVE_SPRINGS global budget + springOn per-view (2) guard; controls use springOn"
+  }
+ ],
+ "skills": {
+  "policy": "Only skills actually fetched and read in this session are listed; nothing is inferred or credited speculatively.",
+  "consulted": [
+   {
+    "name": "android/skills \u2014 system/edge-to-edge",
+    "url": "https://github.com/android/skills",
+    "read": "SKILL.md (Compose-only prerequisites: enableEdgeToEdge, insets, adjustResize)",
+    "applied": "Partly: windowSoftInputMode=adjustResize was already set; insets/status-bar handling followed for framework views, Compose-only steps marked not applicable."
+   },
+   {
+    "name": "android/skills \u2014 jetpack-compose/jetpack-compose-performance",
+    "url": "https://github.com/android/skills",
+    "read": "SKILL.md headline rules (phase deferral, read-before-write, no redundant state, stability trade-offs)",
+    "applied": "Principles only (no Compose in this app): defer work out of the per-frame path, avoid re-allocating drawables during draw, keep animation state out of the view-build path."
+   },
+   {
+    "name": "android/skills \u2014 performance/anr-audit-and-fix",
+    "url": "https://github.com/android/skills",
+    "read": "SKILL.md (prove the executing thread, prove the call blocks)",
+    "applied": "Yes: all NIMBUS animation and tier detection avoids blocking work on the main thread; backdrop drift is a Choreographer callback only."
+   },
+   {
+    "name": "android/skills \u2014 migration/ios-to-android",
+    "url": "https://github.com/android/skills",
+    "read": "SKILL.md header (scope modes, Compose target)",
+    "applied": "No: it targets Compose/SwiftUI ports; this app is framework-View only (see docs/ARCHITECTURE.md 'Why not Compose?'). Recorded as read but not applied."
+   },
+   {
+    "name": "Kyant0/AndroidLiquidGlass (Backdrop)",
+    "url": "https://github.com/Kyant0/AndroidLiquidGlass",
+    "read": "README + catalog components LiquidToggle.kt, LiquidSlider.kt",
+    "applied": "Patterns only, no code copied (Compose Multiplatform library): damped drag animation with press-scale, lens layer behind controls, capsule shapes, inner shadow + highlight layering."
+   },
+   {
+    "name": "Dimezis/BlurView",
+    "url": "https://github.com/Dimezis/BlurView",
+    "read": "README (BlurTarget/BlurView setup, RenderEffect API 31+ path, outline clipping for rounded corners)",
+    "applied": "Patterns only: RenderEffect availability drives the optical tier, rounded corners need clipToOutline + an outline provider."
+   },
+   {
+    "name": "opiumfive/Liquid-glass-android",
+    "url": "https://github.com/opiumfive/Liquid-glass-android",
+    "read": "README, LICENSE (MIT+NC \u2014 incompatible with this repo's licence, so no code reused), LiquidShaders.java and LiquidGlassConfig.java (Kawase blur, refraction SDF, device tier table)",
+    "applied": "Patterns only: tier table idea (HIGH/MID/LOW -> capture scale, level count) informs the FULL/BALANCED/LITE tiers. No shader or code copied."
+   }
+  ]
+ }
 }

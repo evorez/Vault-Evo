@@ -43,6 +43,12 @@ No screen ever enables a software layer (`LAYER_TYPE_SOFTWARE`) to fake glass.
 * Every spring lives in `Motion.spring(from, to, config, onUpdate)` — an
   analytic critically/under-damped spring (no frame-count assumptions), with
   `Motion.Spring.SNAPPY / STANDARD / GENTLE / BOUNCY`.
+* `Motion.springOn(view, …)` is the view-aware variant the controls use: at most
+  two live springs per view and `Motion.MAX_LIVE_SPRINGS` (10) process-wide.
+  Beyond that a spring settles immediately instead of stacking animators.
+* The aurora backdrop follows the last touch with a specular highlight
+  (`AuroraView.onTouchAt`, fed by `NimbusHost`), fading out a moment after the
+  finger lifts.
 * `Motion.reduceMotion` is the single gate: it is `true` when the system animator
   duration scale is 0 **or** the user turned on *Reduce motion* in Settings. When
   it is on every spring applies its target in one step and every transition is

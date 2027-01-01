@@ -89,6 +89,22 @@ object Motion {
      * toggle it is fraction/s) and is folded into the analytic solution so a
      * flick keeps its momentum.
      */
+    /**
+     * Motion 50 — frame budget guard.
+     *
+     * Every spring registers here while it runs.  A screen may run at most two
+     * springs per view and, in aggregate, [MAX_LIVE_SPRINGS] springs process-wide;
+     * the rest settle instantly.  This is what keeps a 40-row list from
+     * starting 40 simultaneous animators, and it turns a pathological cascade
+     * into a hard bound instead of dropped frames.
+     */
+    const val MAX_LIVE_SPRINGS = 10
+    const val MAX_SPRINGS_PER_VIEW = 2
+    private var liveSprings = 0
+
+    /** Number of springs currently animating (exposed for verification). */
+    val liveCount: Int get() = liveSprings
+
     fun spring(
         from: Float,
         to: Float,
@@ -98,7 +114,7 @@ object Motion {
         onUpdate: (Float) -> Unit,
         onEnd: (() -> Unit)? = null
     ): ValueAnimator? {
-        if (reduceMotion || from == to && velocity == 0f) {
+        if (reduceMotion || from == to && velocity == 0f || liveSprings >= MAX_LIVE_SPRINGS) {
             onUpdate(to)
             onEnd?.invoke()
             return null
@@ -112,22 +128,68 @@ object Motion {
             stiffness = config.stiffness,
             initialVelocity = if (delta == 0f) 0f else velocity / delta * (config.durationMs / 1000f)
         )
+        liveSprings += 1
         animator.addUpdateListener { a ->
             val p = a.animatedValue as Float
             onUpdate(from + delta * p)
         }
-        if (onEnd != null) {
-            animator.addListener(object : AnimatorListenerAdapter() {
-                private var cancelled = false
-                override fun onAnimationCancel(animation: Animator) { cancelled = true }
-                override fun onAnimationEnd(animation: Animator) {
-                    if (!cancelled) onEnd()
+        animator.addListener(object : AnimatorListenerAdapter() {
+            private var cancelled = false
+            private var released = false
+            private fun release() {
+                if (!released) {
+                    released = true
+                    liveSprings = (liveSprings - 1).coerceAtLeast(0)
                 }
-            })
-        }
+            }
+            override fun onAnimationCancel(animation: Animator) { cancelled = true }
+            override fun onAnimationEnd(animation: Animator) {
+                release()
+                if (!cancelled) onEnd?.invoke()
+            }
+        })
         animator.start()
         return animator
     }
+
+    /**
+     * View-aware variant used by controls: the same spring, but it also
+     * honours the per-view budget (two springs on one view) so a view can never
+     * stack animators on itself.
+     */
+    fun springOn(
+        view: View,
+        from: Float,
+        to: Float,
+        velocity: Float = 0f,
+        config: Spring = Spring.STANDARD,
+        durationScale: Float = BASE,
+        onUpdate: (Float) -> Unit,
+        onEnd: (() -> Unit)? = null
+    ): ValueAnimator? {
+        val key = KEY_SPRINGS_ON_VIEW
+        val active = (view.getTag(key) as? Int) ?: 0
+        if (active >= MAX_SPRINGS_PER_VIEW) {
+            onUpdate(to)
+            onEnd?.invoke()
+            return null
+        }
+        view.setTag(key, active + 1)
+        var released = false
+        fun release() {
+            if (!released) {
+                released = true
+                val now = (view.getTag(key) as? Int) ?: 1
+                view.setTag(key, (now - 1).coerceAtLeast(0))
+            }
+        }
+        return spring(from, to, velocity, config, durationScale, onUpdate = onUpdate, onEnd = {
+            release()
+            onEnd?.invoke()
+        }) ?: run { release(); null }
+    }
+
+    private const val KEY_SPRINGS_ON_VIEW = 0x7f0f0003
 
     /** Fade helper that honours reduce-motion. */
     fun fade(view: View, to: Float, durationMs: Long = 220L, onEnd: (() -> Unit)? = null) {

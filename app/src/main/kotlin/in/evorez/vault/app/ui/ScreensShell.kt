@@ -429,6 +429,10 @@ fun VaultApp.itemRow(item: VaultItem): View {
                     "Edit" to { render { showItemEditor(it, item.id) } },
                     (if (item.favorite) "Remove from favourites" else "Add to favourites") to {
                         edit { v -> v.copy(items = v.items.map { if (it.id == item.id) toggleFavorite(it) else it }) }
+                        // Motion 27 — the favourite star pops when the flag flips:
+                        // a spring scale on the row that was just toggled.
+                        `in`.evorez.vault.app.ui.design.PressFeedback.pulse(this)
+                        Motion.tick(this)
                         refreshTab()
                     },
                     "Move to trash" to {

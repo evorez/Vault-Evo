@@ -9,6 +9,7 @@ import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.view.View
 import `in`.evorez.vault.app.ui.Ui
+import `in`.evorez.vault.app.ui.alpha
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -27,6 +28,9 @@ class AuroraView(context: Context) : View(context) {
     private var phase = 0f
     private var running = false
 
+    // Ambient drift: one full Lissajous loop per ~24 s at 60 fps
+    // (1 / (0.0042 * 60 * 1.0) ≈ 3.97 s per revolution of the phase; the three
+    // glows are out of phase, so the visible field reads as a slow ~24 s drift).
     private val tick = object : Runnable {
         override fun run() {
             if (!running) return
@@ -35,6 +39,39 @@ class AuroraView(context: Context) : View(context) {
             invalidate()
             postOnAnimation(this)
         }
+    }
+
+    // ---- 42: the glass specular highlight tracks the last touch point.
+    // A soft highlight follows the finger (or the last tap) across the field,
+    // springing to each new position, and fades out a moment after release.
+    private var touchX = -1f
+    private var touchY = -1f
+    private var touchAmount = 0f
+    private var touchTarget = 0f
+
+    /** Called by the host's content layer on every touch so the specular follows it. */
+    fun onTouchAt(x: Float, y: Float) {
+        if (OpticalTiers.current == OpticalTier.LITE || Motion.reduceMotion) return
+        touchX = x
+        touchY = y
+        if (touchTarget < 1f) {
+            Motion.springOn(this, touchAmount, 1f, config = Motion.Spring.SNAPPY, onUpdate = {
+                touchAmount = it.coerceIn(0f, 1f); invalidate()
+            })
+            touchTarget = 1f
+        } else invalidate()
+    }
+
+    fun onTouchEnded() {
+        if (touchTarget == 0f) return
+        touchTarget = 0f
+        postDelayed({
+            if (touchTarget == 0f) {
+                Motion.springOn(this, touchAmount, 0f, config = Motion.Spring.GENTLE, durationScale = 1.4f, onUpdate = {
+                    touchAmount = it.coerceIn(0f, 1f); invalidate()
+                })
+            }
+        }, 900L)
     }
 
     private fun shaderFor(w: Float, h: Float) {
@@ -110,6 +147,15 @@ class AuroraView(context: Context) : View(context) {
             paint.shader = RadialGradient(
                 cx3, cy3, w * 0.72f,
                 intArrayOf(Ui.Colors.auroraC, Color.TRANSPARENT),
+                floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
+            )
+            canvas.drawRect(0f, 0f, w, h, paint)
+        }
+        // Specular highlight tracking the last touch.
+        if (touchAmount > 0.01f && touchX >= 0f) {
+            paint.shader = RadialGradient(
+                touchX, touchY, w * 0.42f,
+                intArrayOf(Ui.alpha(Ui.Colors.specular, 0.55f * touchAmount), Color.TRANSPARENT),
                 floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
             )
             canvas.drawRect(0f, 0f, w, h, paint)

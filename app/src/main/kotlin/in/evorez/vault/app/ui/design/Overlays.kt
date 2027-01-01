@@ -392,6 +392,18 @@ class NimbusHost(context: Context) : FrameLayout(context) {
         addView(backdrop, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(overlay, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        // Motion 42 — feed every touch on the content layer to the backdrop so
+        // the glass specular highlight follows the finger.  Observational only:
+        // the listener always returns false and never consumes a touch.
+        content.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE ->
+                    backdrop.onTouchAt(e.rawX, e.rawY)
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL ->
+                    backdrop.onTouchEnded()
+            }
+            false
+        }
         // While a sheet is open the shell's FAB rotates 45 degrees; closing it
         // rotates back.  Kept here so every sheet gets the behaviour.
         overlay.sheetOpenNotification = { open ->

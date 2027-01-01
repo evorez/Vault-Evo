@@ -172,7 +172,7 @@ class NimbusChip(context: Context, label: String, selected: Boolean = false) : T
     private fun applyState(animate: Boolean) {
         val target = if (chosen) 1f else 0f
         if (animate && !Motion.reduceMotion && morph != target) {
-            Motion.spring(morph, target, config = Motion.Spring.SNAPPY, onUpdate = {
+            Motion.springOn(this, morph, target, config = Motion.Spring.SNAPPY, onUpdate = {
                 morph = it.coerceIn(0f, 1f)
                 paintColors()
                 invalidate()
@@ -379,7 +379,8 @@ class NimbusSwitch(context: Context) : android.widget.CheckBox(context) {
 
     private fun animateTo(target: Float) {
         anim?.cancel()
-        anim = Motion.spring(
+        anim = Motion.springOn(
+            this,
             from = fraction, to = target,
             config = Motion.Spring.BOUNCY,
             onUpdate = { fraction = it.coerceIn(0f, 1f); invalidate() }
@@ -392,14 +393,14 @@ class NimbusSwitch(context: Context) : android.widget.CheckBox(context) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (!Motion.reduceMotion) {
-                    Motion.spring(pressedStretch, 1f, config = Motion.Spring.SNAPPY, onUpdate = {
+                    Motion.springOn(this, pressedStretch, 1f, config = Motion.Spring.SNAPPY, onUpdate = {
                         pressedStretch = it.coerceIn(0f, 1f); invalidate()
                     })
                 } else { pressedStretch = 1f; invalidate() }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 if (!Motion.reduceMotion) {
-                    Motion.spring(pressedStretch, 0f, config = Motion.Spring.BOUNCY, onUpdate = {
+                    Motion.springOn(this, pressedStretch, 0f, config = Motion.Spring.BOUNCY, onUpdate = {
                         pressedStretch = it.coerceIn(0f, 1f); invalidate()
                     })
                 } else { pressedStretch = 0f; invalidate() }
@@ -607,13 +608,13 @@ class NimbusSlider(
 
     private fun animateGrab(target: Float) {
         if (Motion.reduceMotion) { grabbed = target; invalidate(); return }
-        Motion.spring(grabbed, target, config = Motion.Spring.SNAPPY, onUpdate = { grabbed = it; invalidate() })
+        Motion.springOn(this, grabbed, target, config = Motion.Spring.SNAPPY, onUpdate = { grabbed = it; invalidate() })
     }
 
     private fun animateDisplay(target: Float) {
         anim?.cancel()
         if (Motion.reduceMotion) { displayValue = target; invalidate(); return }
-        anim = Motion.spring(displayValue, target, config = Motion.Spring.SNAPPY, onUpdate = { displayValue = it; invalidate() })
+        anim = Motion.springOn(this, displayValue, target, config = Motion.Spring.SNAPPY, onUpdate = { displayValue = it; invalidate() })
     }
 
     /** Programmatic set (used by segmented presets). */
@@ -679,7 +680,8 @@ class NimbusSegmented(
         if (width > 0) {
             val target = index.toFloat()
             if (Motion.reduceMotion) { lensFraction = target; layoutLens() }
-            else Motion.spring(
+            else Motion.springOn(
+                this,
                 from = lensFraction, to = target, config = Motion.Spring.STANDARD,
                 onUpdate = { lensFraction = it; layoutLens() }
             )
@@ -719,7 +721,7 @@ class NimbusSegmented(
             // with a spring, so selection reads as the text itself brightening
             // rather than a flat repaint.
             val start = if (on) 0f else 1f
-            Motion.spring(start, target, config = Motion.Spring.SNAPPY, onUpdate = { v ->
+            Motion.springOn(tv, start, target, config = Motion.Spring.SNAPPY, onUpdate = { v ->
                 paintLabel(tv, v.coerceIn(0f, 1f))
             })
         }
@@ -781,7 +783,8 @@ class NimbusField(context: Context, hintText: String, private val multiline: Boo
             setSingleLine(false)
         }
         setOnFocusChangeListener { _, hasFocus ->
-            Motion.spring(
+            Motion.springOn(
+                this,
                 from = focusAmount, to = if (hasFocus) 1f else 0f,
                 config = Motion.Spring.SNAPPY,
                 onUpdate = { focusAmount = it.coerceIn(0f, 1f); invalidate() }
@@ -883,7 +886,7 @@ class SecureInput(context: Context, hint: String, value: String = "") : FrameLay
         // that follows focus with a spring (NimbusField's ring handles the
         // strength; this is the wider halo the lock screen is known for).
         field.setOnFocusChangeListener { _, hasFocus ->
-            Motion.spring(glow, if (hasFocus) 1f else 0f, config = Motion.Spring.SNAPPY, onUpdate = {
+            Motion.springOn(this, glow, if (hasFocus) 1f else 0f, config = Motion.Spring.SNAPPY, onUpdate = {
                 glow = it.coerceIn(0f, 1f)
                 invalidate()
             })
@@ -1004,7 +1007,7 @@ class NimbusMeter(context: Context, private val from: Int, private val to: Int) 
     fun animateTo(target: Float) {
         val t = target.coerceIn(0f, 1f)
         if (Motion.reduceMotion) { fraction = t; invalidate(); return }
-        Motion.spring(fraction, t, config = Motion.Spring.GENTLE, onUpdate = { fraction = it.coerceIn(0f, 1f); invalidate() })
+        Motion.springOn(this, fraction, t, config = Motion.Spring.GENTLE, onUpdate = { fraction = it.coerceIn(0f, 1f); invalidate() })
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -1044,7 +1047,7 @@ class NimbusRing(context: Context, private val strokeDp: Float = 7f) : View(cont
     fun animateTo(target: Float) {
         val t = target.coerceIn(0f, 1f)
         if (Motion.reduceMotion) { fraction = t; return }
-        Motion.spring(fraction, t, config = Motion.Spring.GENTLE, onUpdate = { fraction = it })
+        Motion.springOn(this, fraction, t, config = Motion.Spring.GENTLE, onUpdate = { fraction = it })
     }
 
     override fun onDraw(canvas: Canvas) {
