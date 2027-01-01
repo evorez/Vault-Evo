@@ -61,12 +61,23 @@ class NimbusOverlay(context: Context) : FrameLayout(context) {
             .start()
     }
 
-    /** Presents [view] as a bottom sheet; [view] slides up and can be dragged down. */
+    /**
+     * Presents [view] as a bottom sheet; [view] slides up and can be dragged
+     * down.  If the content is taller than the sheet's maximum height it
+     * becomes scrollable instead of being clipped.
+     */
     fun presentSheet(view: View, maxHeightFraction: Float = 0.86f, scrimDismiss: Boolean = true) {
         dismissImmediate()
         dismissOnScrim = scrimDismiss
+        val body: View = if (view.parent != null) view else view
         val sheetWrap = SheetWrap(context).apply {
-            addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            val scroller = ScrollView(context).apply {
+                isFillViewport = false
+                isVerticalScrollBarEnabled = false
+                overScrollMode = View.OVER_SCROLL_NEVER
+                addView(body, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            }
+            addView(scroller, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
         val lp = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
         addView(sheetWrap, lp)
@@ -191,11 +202,27 @@ class NimbusOverlay(context: Context) : FrameLayout(context) {
             clipToOutline = false
             // The drag handle sits above the sheet content.
             addView(dragHandle)
+            setPadding(0, Ui.dp(c, 6f), 0, 0)
         }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val h = MeasureSpec.makeMeasureSpec(maxSheetHeight, MeasureSpec.AT_MOST)
             super.onMeasure(widthMeasureSpec, h)
+        }
+
+        override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+            // Let the scroll view inside handle drags on content; only the
+            // handle area at the very top drags the sheet itself.
+            return super.dispatchTouchEvent(ev)
+        }
+
+        override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                downY = event.y
+                dragging = event.y < Ui.dp(context, 44f)
+                return false
+            }
+            return dragging
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -297,3 +324,30 @@ fun nimbusScrollableSheet(context: Context, build: () -> View): ScrollView =
         isVerticalScrollBarEnabled = false
         addView(build())
     }
+
+/**
+ * A compact menu card for [VaultApp.showContextMenu] and other anchored
+ * presentations: a title label above a stack of rows.
+ */
+fun nimbusCardScreen(context: Context, title: String, block: (LinearLayout) -> Unit): LinearLayout =
+    nimbusMenuSurface(context) { col ->
+        if (title.isNotEmpty()) {
+            col.addView(Text.label(context, title).also {
+                (it.layoutParams as? LinearLayout.LayoutParams)?.setMargins(Ui.dp(context, 16f), Ui.dp(context, 12f), Ui.dp(context, 16f), Ui.dp(context, 6f))
+            })
+        }
+        block(col)
+        col.addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, Ui.dp(context, 6f)) })
+    }
+
+private fun nimbusMenuSurface(context: Context, block: (LinearLayout) -> Unit): LinearLayout {
+    val col = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        background = Material.sheet(context, Nimbus.R_PANEL)
+        minimumWidth = Ui.dp(context, 240f)
+        setPadding(Ui.dp(context, 4f), Ui.dp(context, 2f), Ui.dp(context, 4f), Ui.dp(context, 2f))
+        clipToOutline = false
+    }
+    block(col)
+    return col
+}

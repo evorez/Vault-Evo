@@ -327,7 +327,7 @@ fun VaultApp.showItemEditor(frame: FrameLayout, itemId: String) {
     col.addView(spacer(24f))
 }
 
-private fun toggleFavorite(item: VaultItem): VaultItem = when (item) {
+fun toggleFavorite(item: VaultItem): VaultItem = when (item) {
     is LoginItem -> item.copy(favorite = !item.favorite)
     is NoteItem -> item.copy(favorite = !item.favorite)
     is TotpItem -> item.copy(favorite = !item.favorite)

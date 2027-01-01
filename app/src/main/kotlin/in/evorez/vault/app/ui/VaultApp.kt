@@ -305,6 +305,43 @@ open class VaultApp : Activity() {
     fun overlayLayer(): `in`.evorez.vault.app.ui.design.NimbusOverlay? = host?.overlay
 
     /**
+     * A NIMBUS context menu: anchored presentation with a spring scale-in.
+     * Each entry is a label + optional glyph + optional destructive tint.
+     */
+    fun showContextMenu(
+        title: String,
+        entries: List<Pair<String, () -> Unit>>,
+        destructive: Set<String> = emptySet()
+    ): Boolean {
+        val overlay = overlayLayer() ?: return false
+        val c = this
+        val menu = `in`.evorez.vault.app.ui.design.nimbusCardScreen(c, title) { menu ->
+            for ((label, action) in entries) {
+                val row = LinearLayout(c).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(Ui.dp(c, 14f), Ui.dp(c, 13f), Ui.dp(c, 14f), Ui.dp(c, 13f))
+                    isClickable = true
+                    isFocusable = true
+                    press()
+                    setOnClickListener {
+                        overlay.dismiss()
+                        action()
+                    }
+                }
+                val destructiveTint = if (destructive.contains(label)) Ui.Colors.danger else Ui.Colors.textPrimary
+                row.addView(Text.title(c, label, 14.5f, destructiveTint).apply {
+                    typeface = Ui.typeface(550)
+                    layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                })
+                menu.addView(row)
+            }
+        }
+        overlay.presentMenu(menu)
+        return true
+    }
+
+    /**
      * Replaces the whole screen. Always tears down any previous screen's
      * resource.  The new screen fades in; with [animate] false (or when motion
      * is reduced) it appears instantly.

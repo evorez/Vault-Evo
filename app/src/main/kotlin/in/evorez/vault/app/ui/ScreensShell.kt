@@ -385,6 +385,26 @@ fun VaultApp.itemRow(item: VaultItem): View {
         setPadding(Ui.dp(app, 12f), Ui.dp(app, 10f), Ui.dp(app, 12f), Ui.dp(app, 10f))
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Ui.dp(app, 8f) }
         setOnClickListener { render { showItemEditor(it, item.id) } }
+        // Long-press: a NIMBUS context menu for the common row actions.
+        setOnLongClickListener {
+            `in`.evorez.vault.app.ui.design.PressFeedback.pulse(this)
+            app.showContextMenu(
+                item.title.ifEmpty { "(untitled)" },
+                listOf(
+                    "Edit" to { render { showItemEditor(it, item.id) } },
+                    (if (item.favorite) "Remove from favourites" else "Add to favourites") to {
+                        edit { v -> v.copy(items = v.items.map { if (it.id == item.id) toggleFavorite(it) else it }) }
+                        refreshTab()
+                    },
+                    "Move to trash" to {
+                        edit { v -> `in`.evorez.vault.core.ops.VaultOps.setTrashed(v, setOf(item.id), true) }
+                        refreshTab()
+                    }
+                ),
+                destructive = setOf("Move to trash")
+            )
+            true
+        }
     }
     val plate = FrameLayout(this).apply {
         background = Material.plate(app, Ui.Colors.accentMuted, 40f, 13f)
