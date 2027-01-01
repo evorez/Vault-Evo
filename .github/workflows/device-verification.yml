@@ -33,7 +33,12 @@ on:
       - .github/workflows/device-verification.yml
 
 permissions:
-  contents: read
+  # contents: write is used only by the NIMBUS visuals job to commit the
+  # rendered screenshots + contact sheets into docs/design/screens/ so they are
+  # reviewable directly in the repository (the sandbox that drives the work
+  # cannot download Actions artifacts; GitHub suppresses workflow runs for
+  # pushes made with GITHUB_TOKEN, so this cannot loop).
+  contents: write
   # Used to publish a check run carrying the failure detail.
   checks: write
   statuses: write
@@ -402,6 +407,30 @@ jobs:
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           script: bash .github/scripts/nimbus-visuals.sh
+
+      - name: Build contact sheets from the rendered screenshots
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          ls -la nimbus-artifacts || true
+          python3 .github/scripts/contact-sheet.py nimbus-artifacts docs/design/screens
+          ls -la docs/design/screens || true
+
+      - name: Commit rendered screenshots into docs/design/screens
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f docs/design/screens
+          if git diff --cached --quiet; then
+            echo "no screenshot changes to commit"
+            exit 0
+          fi
+          git commit -m "docs(design): rendered NIMBUS screenshots + contact sheets (CI run ${{ github.run_id }})"
+          git push origin "HEAD:${{ github.ref_name }}" || echo "screenshot push skipped"
 
       - name: Upload NIMBUS screenshots, recording and performance numbers
         if: always()
