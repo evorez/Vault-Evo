@@ -374,7 +374,7 @@ class VisualCaptureTest {
             DeviceTestHarness.onMain { a.dismissOverlay() }
             DeviceTestHarness.waitUntil(3_000L) { !(a.overlayLayer()?.hasOverlay ?: false) }
             // Login editor, pushed over the shell.
-            DeviceTestHarness.click(a, "Home")
+            DeviceTestHarness.onMain { a.goHome(0) }
             DeviceTestHarness.idle()
             DeviceTestHarness.click(a, "Vault")
             DeviceTestHarness.idle()
