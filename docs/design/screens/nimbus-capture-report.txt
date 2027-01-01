@@ -1,0 +1,100 @@
+NIMBUS capture report — run 53178712727 — commit a57fe7243b56999265416b8b217fc44cc45ff012
+generated 2027-01-01T19:43:02Z
+
+== collector diagnostics ==
+[nimbus] starting at 2027-01-01T18:14:45Z
+[nimbus] capturing screenshots and measuring frames
+[nimbus] capture log bytes: 20563, last lines: emulator-5554 - 15 Tests 5/8 completed. (0 skipped) (0 failed) emulator-5554 - 15 Tests 6/8 completed. (0 skipped) (0 failed) emulator-5554 - 15 Tests 7/8 completed. (0 skipped) (0 failed) 
+[nimbus-run] Starting 8 tests on emulator-5554 - 15
+[nimbus-run] emulator-5554 - 15 Tests 0/8 completed. (0 skipped) (0 failed)
+[nimbus-run] emulator-5554 - 15 Tests 1/8 completed. (0 skipped) (0 failed)
+[nimbus-run] emulator-5554 - 15 Tests 2/8 completed. (0 skipped) (0 failed)
+[nimbus-run] emulator-5554 - 15 Tests 3/8 completed. (0 skipped) (0 failed)
+[nimbus-run] emulator-5554 - 15 Tests 4/8 completed. (0 skipped) (0 failed)
+[nimbus-run] emulator-5554 - 15 Tests 5/8 completed. (0 skipped) (0 failed)
+[nimbus-run] emulator-5554 - 15 Tests 6/8 completed. (0 skipped) (0 failed)
+[nimbus-run] emulator-5554 - 15 Tests 7/8 completed. (0 skipped) (0 failed)
+[nimbus-appdir] ls: /storage/emulated/0/Android/data/in.evorez.vault.agent2/files/nimbus-shots: Permission denied
+[nimbus] recording interaction
+[nimbus] run-as tar produced no archive
+[nimbus] PNG files: 0
+[nimbus] MP4 files: 1
+[nimbus] TEST-emulator-5554: 
+
+== capture gradle log (tail) ==
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/ScreensQrScan.kt:90:46 'inner class Parameters : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/ScreensQrScan.kt:90:57 'static field FOCUS_MODE_CONTINUOUS_PICTURE: String' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/ScreensQrScan.kt:91:27 'val supportedFocusModes: (MutableList<String!>..List<String!>?)' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/ScreensQrScan.kt:92:15 'var parameters: Camera.Parameters!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/ScreensQrScan.kt:93:15 'fun setPreviewDisplay(p0: SurfaceHolder!): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/ScreensQrScan.kt:94:15 'fun setPreviewCallback(p0: Camera.PreviewCallback!): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/ScreensQrScan.kt:95:15 'fun startPreview(): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/ScreensQrScan.kt:97:15 'fun setDisplayOrientation(p0: Int): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/ScreensQrScan.kt:121:18 This declaration overrides a deprecated member but is not marked as deprecated itself. Please add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/ScreensQrScan.kt:121:59 'class Camera : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/ScreensQrScan.kt:126:28 'var parameters: Camera.Parameters!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/ScreensQrScan.kt:126:40 'val previewSize: Camera.Size!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/ScreensQrScan.kt:127:22 'field width: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/ScreensQrScan.kt:128:22 'field height: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/Theme.kt:177:50 'field scaledDensity: Float' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/VaultApp.kt:257:18 This declaration overrides a deprecated member but is not marked as deprecated itself. Please add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/design/SafeArea.kt:54:16 'var statusBarColor: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/design/SafeArea.kt:55:16 'var navigationBarColor: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/design/SafeArea.kt:58:20 'var isStatusBarContrastEnforced: Boolean' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/design/SafeArea.kt:61:20 'fun setDecorFitsSystemWindows(p0: Boolean): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/design/SafeArea.kt:86:36 'static field SYSTEM_UI_FLAG_LIGHT_STATUS_BAR: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/design/SafeArea.kt:87:58 'static field SYSTEM_UI_FLAG_LIGHT_STATUS_BAR: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/design/SafeArea.kt:89:40 'static field SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/design/SafeArea.kt:90:62 'static field SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/main/kotlin/in/evorez/vault/app/ui/design/SafeArea.kt:92:19 'var systemUiVisibility: Int' is deprecated. Deprecated in Java.
+
+> Task :app:compileDebugJavaWithJavac
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:processDebugJavaRes
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugJavaResource
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+
+> Task :app:compileDebugAndroidTestKotlin
+w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/androidTest/kotlin/in/evorez/vault/app/VaultFlowDeviceTest.kt:92:34 'field protectionLevel: Int' is deprecated. Deprecated in Java.
+
+> Task :app:compileDebugAndroidTestJavaWithJavac
+> Task :app:dexBuilderDebugAndroidTest
+> Task :app:mergeDebugAndroidTestGlobalSynthetics FROM-CACHE
+> Task :app:processDebugAndroidTestJavaRes
+> Task :app:mergeDebugAndroidTestJavaResource
+> Task :app:mergeProjectDexDebugAndroidTest
+> Task :app:packageDebugAndroidTest
+> Task :app:createDebugAndroidTestApkListingFileRedirect
+[EmulatorConsole]: Failed to start Emulator console for 5554
+
+> Task :app:connectedDebugAndroidTest
+Starting 8 tests on emulator-5554 - 15
+
+emulator-5554 - 15 Tests 0/8 completed. (0 skipped) (0 failed)
+emulator-5554 - 15 Tests 1/8 completed. (0 skipped) (0 failed)
+emulator-5554 - 15 Tests 2/8 completed. (0 skipped) (0 failed)
+emulator-5554 - 15 Tests 3/8 completed. (0 skipped) (0 failed)
+emulator-5554 - 15 Tests 4/8 completed. (0 skipped) (0 failed)
+emulator-5554 - 15 Tests 5/8 completed. (0 skipped) (0 failed)
+emulator-5554 - 15 Tests 6/8 completed. (0 skipped) (0 failed)
+emulator-5554 - 15 Tests 7/8 completed. (0 skipped) (0 failed)
+
+== suite results ==
+--- nimbus-artifacts/reports/recording/debug/TEST-emulator-5554
+
+--- -
+
+--- 15-_app-.xml
+
+
+== artifacts ==
+total 48
+drwxr-xr-x  3 runner runner  4096 Jan  1 18:33 .
+drwxr-xr-x 12 runner runner  4096 Jan  1 18:31 ..
+-rw-r--r--  1 runner runner     0 Jan  1 18:14 nimbus-capture-status.txt
+-rw-r--r--  1 runner runner 33331 Jan  1 18:33 nimbus-interaction.mp4
+drwxr-xr-x  4 runner runner  4096 Jan  1 18:33 reports
