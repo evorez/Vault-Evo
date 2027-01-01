@@ -710,8 +710,24 @@ class NimbusSegmented(
     private fun applyColors() {
         for ((i, tv) in labelViews.withIndex()) {
             val on = i == selectedIndex
-            tv.setTextColor(if (on) Ui.Colors.textOnAccent else Ui.Colors.textSecondary)
+            val target = if (on) 1f else 0f
+            if (Motion.reduceMotion || !isAttachedToWindow) {
+                paintLabel(tv, target)
+                continue
+            }
+            // Motion 21 — the label under the lens gains weight and colour
+            // with a spring, so selection reads as the text itself brightening
+            // rather than a flat repaint.
+            val start = if (on) 0f else 1f
+            Motion.spring(start, target, config = Motion.Spring.SNAPPY, onUpdate = { v ->
+                paintLabel(tv, v.coerceIn(0f, 1f))
+            })
         }
+    }
+
+    private fun paintLabel(tv: TextView, on: Float) {
+        tv.setTextColor(Ui.mix(Ui.Colors.textSecondary, Ui.Colors.textOnAccent, on))
+        tv.typeface = Ui.typeface((500f + 200f * on).toInt())
     }
 
     private class LensView(context: Context) : View(context) {
@@ -863,6 +879,38 @@ class SecureInput(context: Context, hint: String, value: String = "") : FrameLay
         addView(box, lp)
         // Reserve room so the text never runs under the eye.
         field.setPadding(field.paddingLeft, field.paddingTop, Ui.dp(context, 52f), field.paddingBottom)
+        // Motion 32 — the passphrase capsule carries its own soft accent glow
+        // that follows focus with a spring (NimbusField's ring handles the
+        // strength; this is the wider halo the lock screen is known for).
+        field.setOnFocusChangeListener { _, hasFocus ->
+            Motion.spring(glow, if (hasFocus) 1f else 0f, config = Motion.Spring.SNAPPY, onUpdate = {
+                glow = it.coerceIn(0f, 1f)
+                invalidate()
+            })
+        }
+    }
+
+    private var glow = 0f
+    private val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val haloRect = RectF()
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        haloRect.set(0f, 0f, w.toFloat(), h.toFloat())
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        if (glow > 0.01f) {
+            val grow = Ui.dp(context, 4f) * glow
+            val r = Ui.dp(context, Nimbus.R_FIELD).toFloat() + grow
+            halo.color = Ui.alpha(Ui.Colors.accent, 0.20f * glow)
+            halo.strokeWidth = Ui.dp(context, 3f).toFloat()
+            canvas.drawRoundRect(
+                haloRect.left - grow, haloRect.top - grow,
+                haloRect.right + grow, haloRect.bottom + grow, r, r, halo
+            )
+        }
+        super.dispatchDraw(canvas)
     }
 
     /** Shake used when the value is rejected (wrong passphrase). */
