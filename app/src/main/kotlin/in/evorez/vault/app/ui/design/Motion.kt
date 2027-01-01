@@ -121,35 +121,90 @@ object Motion {
         }
         val delta = to - from
         val duration = (config.durationMs * durationScale).toLong().coerceIn(60L, 700L)
-        val animator = ValueAnimator.ofFloat(0f, 1f)
-        animator.duration = duration
-        animator.interpolator = SpringInterpolator(
+        // The spring is computed here from the frame clock instead of by a
+        // ValueAnimator: the analytic damped oscillator only needs `t`, so
+        // driving it from a Choreographer callback avoids scheduling a
+        // MessageQueue message per spring per frame (which is what made the
+        // instrumented run starve its own UI thread and the idle sync stall).
+        val interpolator = SpringInterpolator(
             damping = config.damping,
             stiffness = config.stiffness,
             initialVelocity = if (delta == 0f) 0f else velocity / delta * (config.durationMs / 1000f)
         )
+        val choreographer = android.view.Choreographer.getInstance()
+        val driver = SpringDriver(
+            choreographer = choreographer,
+            startFrame = System.nanoTime(),
+            durationNanos = duration * 1_000_000L,
+            interpolator = interpolator,
+            onUpdate = onUpdate,
+            from = from,
+            delta = delta,
+            onEnd = onEnd,
+            onRelease = { liveSprings = (liveSprings - 1).coerceAtLeast(0) }
+        )
         liveSprings += 1
-        animator.addUpdateListener { a ->
-            val p = a.animatedValue as Float
-            onUpdate(from + delta * p)
+        driver.start()
+        // Keep the ValueAnimator return type for callers that hold/cancel it:
+        // its cancel() routes to the driver, so `anim?.cancel()` in the
+        // controls still works.
+        return SpringHandle(driver)
+    }
+
+    /** Cancels nothing by itself: it exposes the SpringDriver as a ValueAnimator. */
+    private class SpringHandle(private val driver: SpringDriver) : ValueAnimator() {
+        override fun cancel() {
+            driver.cancel()
+            super.cancel()
         }
-        animator.addListener(object : AnimatorListenerAdapter() {
-            private var cancelled = false
-            private var released = false
-            private fun release() {
-                if (!released) {
-                    released = true
-                    liveSprings = (liveSprings - 1).coerceAtLeast(0)
-                }
+    }
+
+    private class SpringDriver(
+        private val choreographer: android.view.Choreographer,
+        private val startFrame: Long,
+        private val durationNanos: Long,
+        private val interpolator: SpringInterpolator,
+        private val onUpdate: (Float) -> Unit,
+        private val from: Float,
+        private val delta: Float,
+        private val onEnd: (() -> Unit)?,
+        private val onRelease: () -> Unit
+    ) : android.view.Choreographer.FrameCallback {
+        private var started = false
+        private var ended = false
+        private var cancelled = false
+
+        private fun release() {
+            if (!ended) {
+                ended = true
+                onRelease()
             }
-            override fun onAnimationCancel(animation: Animator) { cancelled = true }
-            override fun onAnimationEnd(animation: Animator) {
+        }
+
+        override fun doFrame(frameTimeNanos: Long) {
+            if (cancelled || ended) return
+            val elapsed = frameTimeNanos - startFrame
+            val t = (elapsed.toFloat() / durationNanos.toFloat()).coerceIn(0f, 1f)
+            val p = interpolator.getInterpolation(t)
+            onUpdate(from + delta * p)
+            if (t >= 1f) {
                 release()
                 if (!cancelled) onEnd?.invoke()
+            } else {
+                choreographer.postFrameCallback(this)
             }
-        })
-        animator.start()
-        return animator
+        }
+
+        fun start() {
+            choreographer.postFrameCallback(this)
+        }
+
+        fun cancel() {
+            if (cancelled) return
+            cancelled = true
+            choreographer.removeFrameCallback(this)
+            release()
+        }
     }
 
     /**
