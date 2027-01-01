@@ -30,6 +30,7 @@ import `in`.evorez.vault.app.ui.design.nimbusCard
 import `in`.evorez.vault.app.ui.design.nimbusPrimaryButton
 import `in`.evorez.vault.app.ui.design.nimbusSecondaryButton
 import `in`.evorez.vault.app.ui.design.safeAreaSpacer
+import `in`.evorez.vault.app.ui.clearShellFab
 
 /**
  * Onboarding and lock screens.
@@ -217,6 +218,7 @@ private fun VaultApp.recordAndOpen(vault: Vault, pass: String, keyMaterial: Byte
 
 fun VaultApp.showLock(frame: FrameLayout) {
     val app = this
+    clearShellFab()
     val scroll = ScrollView(this).also {
         it.isFillViewport = true
         it.isVerticalScrollBarEnabled = false

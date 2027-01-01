@@ -175,6 +175,17 @@ var tabRenderer: () -> Unit = {}
 var shellFab: android.view.View? = null
 
 /**
+ * Drops the shell's floating button.  The lock screen (and every other screen
+ * pushed over the shell) calls this: while it was only stored in a static, the
+ * "+" of the last shell stayed painted above the passphrase field.
+ */
+fun clearShellFab() {
+    shellFab?.let { fab ->
+        (fab.parent as? android.view.ViewGroup)?.visibility = android.view.View.GONE
+    }
+}
+
+/**
  * Motion 46 — while a sheet is open the FAB rotates 45 degrees ("+" becomes a
  * close glyph in place); closing it rotates back.  Purely visual: the label
  * stays exactly "+" for TalkBack and the device suite.

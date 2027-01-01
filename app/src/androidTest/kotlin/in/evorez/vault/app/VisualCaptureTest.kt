@@ -359,12 +359,31 @@ class VisualCaptureTest {
         val a = launch()
         try {
             seed(a, "Synthetic Visual")
-            DeviceTestHarness.onMain { a.render { a.showAuthenticator(it) } }
+            // Reach the authenticator the way a user does (Home quick action):
+            // pushing it over the shell would keep the shell's FAB floating on
+            // top of the list.
+            DeviceTestHarness.onMain { a.goHome(0) }
             DeviceTestHarness.idle()
+            DeviceTestHarness.click(a, "Authenticator")
+            DeviceTestHarness.awaitText(a, "One-time codes")
             capture(a, "07-authenticator-dark")
-            DeviceTestHarness.onMain { a.render { a.showItemEditor(it, "new:login") } }
+            // Add-entry sheet (opened from the authenticator screen's button).
+            DeviceTestHarness.click(a, "Add entry")
+            DeviceTestHarness.awaitText(a, "ADD MANUALLY")
+            capture(a, "09-add-entry-sheet-dark")
+            DeviceTestHarness.onMain { a.dismissOverlay() }
+            DeviceTestHarness.waitUntil(3_000L) { !(a.overlayLayer()?.hasOverlay ?: false) }
+            // Login editor, pushed over the shell.
+            DeviceTestHarness.click(a, "Home")
+            DeviceTestHarness.idle()
+            DeviceTestHarness.click(a, "Vault")
+            DeviceTestHarness.idle()
+            DeviceTestHarness.click(a, "+")
+            DeviceTestHarness.awaitText(a, "Login")
+            DeviceTestHarness.click(a, "Login")
             DeviceTestHarness.idle()
             capture(a, "08-item-editor-dark")
+            DeviceTestHarness.onMain { a.dismissOverlay() }
             DeviceTestHarness.killToColdState(a)
             activity = null
         } finally {
