@@ -43,18 +43,34 @@ timeout 900 ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace \
   >> "${LOG}" 2>&1 || echo "[nimbus] capture suite exited non-zero (continuing)"
 
 # 3. Pull the rendered images and the perf report.
+#
+# The app's external files dir is /storage/emulated/0/Android/data/<pkg>/files;
+# `adb shell` runs as the shell user, which cannot list a per-app directory, so
+# the files are streamed out with `run-as` (the debug build is debuggable).
+mkdir -p "${OUT}/shots"
+timeout 120 adb exec-out "run-as ${PKG} tar -C files/nimbus-shots -cf - ." > "${OUT}/shots.tar" 2>/dev/null || true
+if [ -s "${OUT}/shots.tar" ] && tar -tf "${OUT}/shots.tar" >/dev/null 2>&1; then
+  tar -xf "${OUT}/shots.tar" -C "${OUT}/shots" 2>/dev/null || true
+  echo "[nimbus] streamed screenshots via run-as tar: $(ls "${OUT}/shots" | wc -l) file(s)"
+else
+  echo "[nimbus] run-as tar produced no archive"
+fi
+rm -f "${OUT}/shots.tar"
+# Fallback: some images were copied by the assertion shard's adb pull path.
 for dir in "/sdcard/Android/data/${PKG}/files/nimbus-shots" "/storage/emulated/0/Android/data/${PKG}/files/nimbus-shots"; do
   if timeout 30 adb shell ls "$dir" >/dev/null 2>&1; then
-    timeout 120 adb pull "$dir" "${OUT}/shots" >/dev/null 2>&1 || true
+    timeout 120 adb pull "$dir" "${OUT}/shots-fallback" >/dev/null 2>&1 || true
     break
   fi
 done
 
 # Flatten whatever was pulled into nimbus-artifacts/ for a predictable artifact.
-if [ -d "${OUT}/shots" ]; then
-  find "${OUT}/shots" -type f \( -name '*.png' -o -name '*.json' \) -exec mv -f {} "${OUT}/" \; 2>/dev/null || true
-  rm -rf "${OUT}/shots"
-fi
+for sub in shots shots-fallback; do
+  if [ -d "${OUT}/${sub}" ]; then
+    find "${OUT}/${sub}" -type f \( -name '*.png' -o -name '*.json' \) -exec mv -f {} "${OUT}/" \; 2>/dev/null || true
+    rm -rf "${OUT}/${sub}"
+  fi
+done
 
 ls -la "${OUT}" | sed -n '1,80p'
 echo "[nimbus] PNG files: $(find "${OUT}" -name '*.png' | wc -l)"

@@ -424,13 +424,14 @@ jobs:
           set +e
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          ls -la docs/design/screens || true
           git add -f docs/design/screens
           if git diff --cached --quiet; then
-            echo "no screenshot changes to commit"
+            echo "no screenshot changes to commit (docs/design/screens has $(ls docs/design/screens 2>/dev/null | wc -l) file(s))"
             exit 0
           fi
-          git commit -m "docs(design): rendered NIMBUS screenshots + contact sheets (CI run ${{ github.run_id }})"
-          git push origin "HEAD:${{ github.ref_name }}" || echo "screenshot push skipped"
+          git commit -m "docs(design): rendered NIMBUS screenshots + contact sheets (CI run ${{ github.run_id }})" || exit 0
+          git push origin "HEAD:${{ github.ref_name }}" && echo "screenshots pushed" || echo "screenshot push skipped"
 
       - name: Upload NIMBUS screenshots, recording and performance numbers
         if: always()
