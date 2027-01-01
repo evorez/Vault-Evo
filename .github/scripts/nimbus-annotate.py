@@ -19,7 +19,11 @@ def main(root):
     # Raw gradle tails first: if the capture classes did not even start, this is
     # where the reason shows up (bad filter, build failure, blacklisted method).
     base = os.path.dirname(os.path.abspath(root)) or "."
-    for name in ("capture-run.log", "recording-run.log"):
+    raw_names = []
+    if os.path.isdir(base):
+        raw_names = sorted(f for f in os.listdir(base)
+                           if (f.startswith("capture-") and f.endswith(".log")) or f == "recording-run.log")
+    for name in raw_names:
         path = os.path.join(base, name)
         if not os.path.exists(path):
             path = os.path.join(root, name)

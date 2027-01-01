@@ -69,19 +69,42 @@ adb shell settings put global animator_duration_scale 1 >/dev/null 2>&1 || true
 timeout 30 adb shell "rm -rf /sdcard/Download/nimbus-shots" >/dev/null 2>&1 || true
 
 # 1. Screenshots + performance measurement.
+#
+# Each capture test is its own Gradle invocation: the runner's job timeout has
+# killed healthy runs twice, and a single all-in-one invocation lost every PNG
+# when it was cut short.  One invocation per test means a partial run still
+# leaves every frame that was rendered before the cut-off in the app's folder.
+CAPTURE_TESTS=(
+  "capturesOnboardingInEveryTheme"
+  "capturesLockScreenInEveryTheme"
+  "capturesEveryTabInEveryTheme"
+  "capturesGeneratorSheetAndContextMenu"
+  "capturesTheThreeOpticalTiers"
+  "capturesAuthenticatorAndItemEditor"
+)
 note "[nimbus] capturing screenshots and measuring frames"
-timeout 1000 ./gradlew --no-daemon :app:connectedDebugAndroidTest --stacktrace \
-  -Pandroid.testInstrumentationRunnerArguments.class="in.evorez.vault.app.VisualCaptureTest,in.evorez.vault.app.PerformanceMeasurementTest" \
-  > capture-run.log 2>&1 || echo "[nimbus] capture suite exited non-zero (continuing)"
-cat capture-run.log >> "${LOG}"
-note "[nimbus] capture log bytes: $(wc -c < capture-run.log), last lines: $(tail -3 capture-run.log | tr '\n' ' ' | cut -c1-260)"
-mkdir -p "${OUT}/reports"
-cp -R app/build/outputs/androidTest-results/connected "${OUT}/reports/capture" 2>/dev/null || true
-# A short, greppable trace of what the run did (annotated by the next step).
-grep -E "Starting [0-9]+ tests|Tests [0-9]+/[0-9]+|FAILED|BUILD (SUCCESSFUL|FAILED)|tests on emulator" capture-run.log \
-  | tail -14 | sed 's/^/[nimbus-run] /' | tee -a "${DIAG}" || true
-timeout 60 adb shell "run-as ${PKG} ls -la /storage/emulated/0/Android/data/${PKG}/files/nimbus-shots 2>&1" \
-  | head -12 | sed 's/^/[nimbus-appdir] /' | tee -a "${DIAG}" || true
+RUN_IDX=0
+for method in "${CAPTURE_TESTS[@]}"; do
+  RUN_IDX=$((RUN_IDX + 1))
+  note "[nimbus] capture ${RUN_IDX}/${#CAPTURE_TESTS[@]}: ${method}"
+  timeout 600 ./gradlew --no-daemon :app:connectedDebugAndroidTest --stacktrace \
+    -Pandroid.testInstrumentationRunnerArguments.class="in.evorez.vault.app.VisualCaptureTest#${method}" \
+    > "capture-${method}.log" 2>&1 || note "[nimbus] ${method} exited non-zero (continuing)"
+  cat "capture-${method}.log" >> "${LOG}"
+  note "[nimbus] ${method}: $(grep -E 'Finished [0-9]+ tests|Tests [0-9]+/[0-9]+ completed|BUILD (SUCCESSFUL|FAILED)' "capture-${method}.log" | tail -2 | tr '\n' ' ')"
+  mkdir -p "${OUT}/reports/${method}"
+  cp -R app/build/outputs/androidTest-results/connected "${OUT}/reports/${method}/" 2>/dev/null || true
+  note "[nimbus] app dir after ${method}: $(timeout 45 adb shell "run-as ${PKG} ls /storage/emulated/0/Android/data/${PKG}/files/nimbus-shots 2>&1" | tr '\n' ' ' | cut -c1-200)"
+done
+
+note "[nimbus] measuring frames"
+timeout 600 ./gradlew --no-daemon :app:connectedDebugAndroidTest --stacktrace \
+  -Pandroid.testInstrumentationRunnerArguments.class="in.evorez.vault.app.PerformanceMeasurementTest" \
+  > capture-perf.log 2>&1 || note "[nimbus] perf suite exited non-zero (continuing)"
+cat capture-perf.log >> "${LOG}"
+note "[nimbus] perf: $(grep -E 'Finished [0-9]+ tests|BUILD (SUCCESSFUL|FAILED)' capture-perf.log | tail -2 | tr '\n' ' ')"
+mkdir -p "${OUT}/reports/perf"
+cp -R app/build/outputs/androidTest-results/connected "${OUT}/reports/perf/" 2>/dev/null || true
 
 # 2. Interaction recording: run the driver test with screenrecord in parallel.
 note "[nimbus] recording interaction"
@@ -90,13 +113,12 @@ REC_PID=$!
 sleep 2
 timeout 400 ./gradlew --no-daemon :app:connectedDebugAndroidTest --stacktrace \
   -Pandroid.testInstrumentationRunnerArguments.class="in.evorez.vault.app.VisualCaptureTest#interactionRecordingDriver" \
-  > recording-run.log 2>&1 || echo "[nimbus] interaction driver exited non-zero (continuing)"
+  > recording-run.log 2>&1 || note "[nimbus] interaction driver exited non-zero (continuing)"
 cat recording-run.log >> "${LOG}"
 sleep 3
 wait "${REC_PID}" 2>/dev/null || true
 timeout 60 adb pull /sdcard/nimbus-interaction.mp4 "${OUT}/nimbus-interaction.mp4" >/dev/null 2>&1 || true
 timeout 30 adb shell rm -f /sdcard/nimbus-interaction.mp4 >/dev/null 2>&1 || true
-cp -R app/build/outputs/androidTest-results/connected "${OUT}/reports/recording" 2>/dev/null || true
 
 # 3. Collect the rendered images and the perf report.
 #

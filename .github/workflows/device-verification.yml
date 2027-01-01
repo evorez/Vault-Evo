@@ -455,8 +455,12 @@ jobs:
             echo "== collector diagnostics =="
             cat nimbus-diag.txt 2>/dev/null || echo "(no nimbus-diag.txt)"
             echo
-            echo "== capture gradle log (tail) =="
-            tail -60 capture-run.log 2>/dev/null || echo "(no capture-run.log)"
+            echo "== capture gradle logs (tail) =="
+            for f in capture-*.log recording-run.log; do
+              [ -f "$f" ] || continue
+              echo "--- $f"
+              tail -25 "$f"
+            done
             echo
             echo "== suite results =="
             for xml in $(find nimbus-artifacts/reports -name 'TEST-*.xml' | sort); do
