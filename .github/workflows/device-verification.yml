@@ -455,19 +455,11 @@ jobs:
             echo "== collector diagnostics =="
             cat nimbus-diag.txt 2>/dev/null || echo "(no nimbus-diag.txt)"
             echo
-            echo "== capture gradle logs (tail) =="
+            echo "== capture gradle logs (test outcomes) =="
             for f in capture-*.log recording-run.log; do
               [ -f "$f" ] || continue
               echo "--- $f"
-              tail -25 "$f"
-            done
-            echo
-            echo "== suite results =="
-            for xml in $(find nimbus-artifacts/reports -name 'TEST-*.xml' | sort); do
-              echo "--- $xml"
-              head -c 2000 "$xml"
-              echo
-              grep -o '<testcase name="[^"]*"' "$xml" | sed 's/<testcase name=/  case /' || true
+              grep -E "Starting [0-9]+ tests|FAILED|Exception|AssertionError|BUILD (SUCCESSFUL|FAILED)|tests on emulator|at in\\.evorez" "$f" | tail -30 || true
             done
             echo
             echo "== artifacts =="
