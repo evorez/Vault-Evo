@@ -98,6 +98,16 @@ timeout 60 adb pull /sdcard/nimbus-rec/nimbus-interaction.mp4 "${OUT}/nimbus-int
 # cannot traverse /storage/emulated/0/Android/data/<pkg>/files.  So:
 #   a) the app's own external files dir, streamed out with `run-as` + tar;
 #   b) the shared copy the capture suite drops into /sdcard/Download/nimbus-shots.
+# (a0) plain pull of the app's external files dir: works on the google_apis
+#      emulator image the shards use (the assertion shards collect their PNGs
+#      this exact way).
+for dir in "/sdcard/Android/data/${PKG}/files/nimbus-shots" "/storage/emulated/0/Android/data/${PKG}/files/nimbus-shots"; do
+  if timeout 30 adb shell ls "${dir}" >/dev/null 2>&1; then
+    timeout 180 adb pull "${dir}" "${OUT}/shots-plain" >/dev/null 2>&1 || true
+    echo "[nimbus] pulled ${dir}: $(find "${OUT}/shots-plain" -type f 2>/dev/null | wc -l) file(s)"
+    break
+  fi
+done
 mkdir -p "${OUT}/shots"
 timeout 120 adb exec-out "run-as ${PKG} tar -C /storage/emulated/0/Android/data/${PKG}/files/nimbus-shots -cf - ." > "${OUT}/shots.tar" 2>/dev/null || true
 if ! tar -tf "${OUT}/shots.tar" >/dev/null 2>&1; then
@@ -118,7 +128,7 @@ if timeout 30 adb shell ls "${CAPTURE_DIR}" >/dev/null 2>&1; then
 fi
 
 # Flatten whatever was pulled into nimbus-artifacts/ for a predictable artifact.
-for sub in shots shots-shared; do
+for sub in shots shots-plain shots-shared; do
   if [ -d "${OUT}/${sub}" ]; then
     find "${OUT}/${sub}" -type f \( -name '*.png' -o -name '*.json' \) -exec mv -f {} "${OUT}/" \; 2>/dev/null || true
     rm -rf "${OUT}/${sub}"
