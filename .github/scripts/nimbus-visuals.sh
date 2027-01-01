@@ -30,7 +30,7 @@ fi
 if [ -z "${ADB}" ]; then
   ADB="$(find / -maxdepth 6 -type f -name adb -perm -u+x 2>/dev/null | head -1)"
 fi
-echo "[nimbus] adb -> ${ADB:-MISSING}"
+note "[nimbus] adb -> ${ADB:-MISSING}"
 [ -n "${ADB}" ] || { echo "[nimbus] FATAL: no adb binary found"; exit 1; }
 export PATH="$(dirname "${ADB:-/usr/bin/adb}"):${PATH}"
 
@@ -41,15 +41,21 @@ if adb shell pm list packages in.evorez.vault >/dev/null 2>&1; then
   INSTALLED="$(adb shell pm list packages in.evorez.vault | tr -d '\r' | sed 's/^package://' | grep -v '\.test$' | head -1)"
   [ -n "${INSTALLED}" ] && PKG="${INSTALLED}"
 fi
-echo "[nimbus] package -> ${PKG}"
+note "[nimbus] package -> ${PKG}"
 
 OUT="nimbus-artifacts"
 LOG="nimbus-visuals.log"
+DIAG="nimbus-diag.txt"
+: > "${DIAG}"
+note() {
+  echo "$*"
+  echo "$*" >> "${DIAG}"
+}
 CAPTURE_DIR="/sdcard/Download/nimbus-shots"
 mkdir -p "${OUT}" "${OUT}/reports"
 : > "${OUT}/nimbus-capture-status.txt"
 
-echo "[nimbus] starting at $(date -u +%FT%TZ)"
+note "[nimbus] starting at $(date -u +%FT%TZ)"
 
 # Keep animations on: the emulator runner's disable-animations is false here,
 # but make it explicit in case the image ships with them off.
@@ -63,21 +69,22 @@ adb shell settings put global animator_duration_scale 1 >/dev/null 2>&1 || true
 timeout 30 adb shell "rm -rf /sdcard/Download/nimbus-shots" >/dev/null 2>&1 || true
 
 # 1. Screenshots + performance measurement.
-echo "[nimbus] capturing screenshots and measuring frames"
+note "[nimbus] capturing screenshots and measuring frames"
 timeout 1000 ./gradlew --no-daemon :app:connectedDebugAndroidTest --stacktrace \
   -Pandroid.testInstrumentationRunnerArguments.class="in.evorez.vault.app.VisualCaptureTest,in.evorez.vault.app.PerformanceMeasurementTest" \
   > capture-run.log 2>&1 || echo "[nimbus] capture suite exited non-zero (continuing)"
 cat capture-run.log >> "${LOG}"
+note "[nimbus] capture log bytes: $(wc -c < capture-run.log), last lines: $(tail -3 capture-run.log | tr '\n' ' ' | cut -c1-260)"
 mkdir -p "${OUT}/reports"
 cp -R app/build/outputs/androidTest-results/connected "${OUT}/reports/capture" 2>/dev/null || true
 # A short, greppable trace of what the run did (annotated by the next step).
 grep -E "Starting [0-9]+ tests|Tests [0-9]+/[0-9]+|FAILED|BUILD (SUCCESSFUL|FAILED)|tests on emulator" capture-run.log \
-  | tail -14 | sed 's/^/[nimbus-run] /' || true
+  | tail -14 | sed 's/^/[nimbus-run] /' | tee -a "${DIAG}" || true
 timeout 60 adb shell "run-as ${PKG} ls -la /storage/emulated/0/Android/data/${PKG}/files/nimbus-shots 2>&1" \
-  | head -12 | sed 's/^/[nimbus-appdir] /' || true
+  | head -12 | sed 's/^/[nimbus-appdir] /' | tee -a "${DIAG}" || true
 
 # 2. Interaction recording: run the driver test with screenrecord in parallel.
-echo "[nimbus] recording interaction"
+note "[nimbus] recording interaction"
 timeout 40 adb shell screenrecord --time-limit 26 --bit-rate 4000000 /sdcard/nimbus-interaction.mp4 >/dev/null 2>&1 &
 REC_PID=$!
 sleep 2
@@ -103,7 +110,7 @@ cp -R app/build/outputs/androidTest-results/connected "${OUT}/reports/recording"
 for dir in "/sdcard/Android/data/${PKG}/files/nimbus-shots" "/storage/emulated/0/Android/data/${PKG}/files/nimbus-shots"; do
   if timeout 30 adb shell ls "${dir}" >/dev/null 2>&1; then
     timeout 180 adb pull "${dir}" "${OUT}/shots-plain" >/dev/null 2>&1 || true
-    echo "[nimbus] pulled ${dir}: $(find "${OUT}/shots-plain" -type f 2>/dev/null | wc -l) file(s)"
+    note "[nimbus] pulled ${dir}: $(find "${OUT}/shots-plain" -type f 2>/dev/null | wc -l) file(s)"
     break
   fi
 done
@@ -114,9 +121,9 @@ if ! tar -tf "${OUT}/shots.tar" >/dev/null 2>&1; then
 fi
 if [ -s "${OUT}/shots.tar" ] && tar -tf "${OUT}/shots.tar" >/dev/null 2>&1; then
   tar -xf "${OUT}/shots.tar" -C "${OUT}/shots" 2>/dev/null || true
-  echo "[nimbus] streamed screenshots via run-as tar: $(ls "${OUT}/shots" | wc -l) file(s)"
+  note "[nimbus] streamed screenshots via run-as tar: $(ls "${OUT}/shots" | wc -l) file(s)"
 else
-  echo "[nimbus] run-as tar produced no archive"
+  note "[nimbus] run-as tar produced no archive"
 fi
 rm -f "${OUT}/shots.tar"
 
@@ -135,8 +142,8 @@ for sub in shots shots-plain shots-shared; do
 done
 
 ls -la "${OUT}" | sed -n '1,80p'
-echo "[nimbus] PNG files: $(find "${OUT}" -name '*.png' | wc -l)"
-echo "[nimbus] MP4 files: $(find "${OUT}" -name '*.mp4' | wc -l)"
+note "[nimbus] PNG files: $(find "${OUT}" -name '*.png' | wc -l)"
+note "[nimbus] MP4 files: $(find "${OUT}" -name '*.mp4' | wc -l)"
 [ -f "${OUT}/nimbus-perf.json" ] && cat "${OUT}/nimbus-perf.json" || echo "[nimbus] no perf report found"
 
 # Nothing collected is reported, but is NOT a job failure: the assertion shards
@@ -144,8 +151,8 @@ echo "[nimbus] MP4 files: $(find "${OUT}" -name '*.mp4' | wc -l)"
 # evorez-vault-nimbus-screenshots-shard-<n> (the merge job collects both).
 PNG_COUNT=$(find "${OUT}" -name '*.png' | wc -l)
 APPDIR_LIST="$(timeout 60 adb shell "run-as ${PKG} ls /storage/emulated/0/Android/data/${PKG}/files/nimbus-shots 2>&1" | tr '\n' ' ' | cut -c1-300)"
-echo "[nimbus] app dir listing: ${APPDIR_LIST}"
-echo "[nimbus] collected ${PNG_COUNT} PNG(s) in this job"
+note "[nimbus] app dir listing: ${APPDIR_LIST}"
+note "[nimbus] collected ${PNG_COUNT} PNG(s) in this job"
 if [ "${PNG_COUNT}" -eq 0 ]; then
   echo "::warning title=nimbus-visuals::this job collected no screenshots (see the merged artifact and nimbus-visuals.log)"
 fi

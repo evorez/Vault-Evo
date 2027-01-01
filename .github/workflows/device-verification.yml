@@ -460,6 +460,8 @@ jobs:
           set +e
           ls -la nimbus-artifacts 2>/dev/null | head -40
           python3 .github/scripts/nimbus-annotate.py nimbus-artifacts
+          echo "::notice title=nimbus-raw-log::capture-run.log tail: $(tail -c 300 capture-run.log 2>/dev/null | tr '\n' ' ')"
+          echo "::notice title=nimbus-raw-log::recording-run.log tail: $(tail -c 300 recording-run.log 2>/dev/null | tr '\n' ' ')"
           echo "artifact files: $(ls nimbus-artifacts 2>/dev/null | wc -l), png: $(find nimbus-artifacts -name '*.png' 2>/dev/null | wc -l)"
           true
 
