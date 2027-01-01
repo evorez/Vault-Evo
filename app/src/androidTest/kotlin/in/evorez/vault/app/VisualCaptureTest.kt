@@ -59,7 +59,9 @@ class VisualCaptureTest {
     private fun launch(): MainActivity {
         val a = DeviceTestHarness.launchMain()
         activity = a
-        runCatching { DeviceTestHarness.shell("rm -rf /sdcard/Download/nimbus-shots && mkdir -p /sdcard/Download/nimbus-shots") }
+        // Ensure the shared drop folder exists (never cleared here: every test
+        // method launches the app again and the captures accumulate).
+        runCatching { DeviceTestHarness.shell("mkdir -p /sdcard/Download/nimbus-shots") }
         return a
     }
 
@@ -97,7 +99,9 @@ class VisualCaptureTest {
         // read (the per-app external dir is scoped storage).  Runs as the shell
         // user through UiAutomation; failure here never fails the capture.
         runCatching {
-            DeviceTestHarness.shell("mkdir -p /sdcard/Download/nimbus-shots && cp '" + file.absolutePath + "' /sdcard/Download/nimbus-shots/")
+            DeviceTestHarness.shell(
+                "run-as in.evorez.vault.agent2 cat 'files/nimbus-shots/$name.png' > /sdcard/Download/nimbus-shots/$name.png"
+            )
         }
     }
 

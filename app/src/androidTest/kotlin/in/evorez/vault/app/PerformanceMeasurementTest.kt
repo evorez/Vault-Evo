@@ -160,7 +160,9 @@ class PerformanceMeasurementTest {
         val perfFile = File(dir, "nimbus-perf.json")
         perfFile.writeText(report.toString())
         runCatching {
-            DeviceTestHarness.shell("mkdir -p /sdcard/Download/nimbus-shots && cp '" + perfFile.absolutePath + "' /sdcard/Download/nimbus-shots/")
+            DeviceTestHarness.shell(
+                "run-as in.evorez.vault.agent2 cat 'files/nimbus-shots/nimbus-perf.json' > /sdcard/Download/nimbus-shots/nimbus-perf.json"
+            )
         }
     }
 }

@@ -38,8 +38,9 @@ adb shell settings put global window_animation_scale 1 >/dev/null 2>&1 || true
 adb shell settings put global transition_animation_scale 1 >/dev/null 2>&1 || true
 adb shell settings put global animator_duration_scale 1 >/dev/null 2>&1 || true
 
-# Clear any screenshots from a previous run.
-timeout 30 adb shell "rm -rf /sdcard/Android/data/${PKG}/files/nimbus-shots" >/dev/null 2>&1 || true
+# Clear any screenshots from a previous run (both the app dir and the shared copy).
+timeout 30 adb shell "rm -rf /sdcard/Android/data/${PKG}/files/nimbus-shots /sdcard/Download/nimbus-shots" >/dev/null 2>&1 || true
+timeout 30 adb shell "mkdir -p /sdcard/Download/nimbus-shots" >/dev/null 2>&1 || true
 
 # 1. Interaction recording: run the driver test with screenrecord in parallel.
 echo "[nimbus] recording interaction"
