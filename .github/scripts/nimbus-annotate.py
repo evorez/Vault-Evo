@@ -48,7 +48,8 @@ def main(root):
             print("::notice title=nimbus-perf-%02d::%s" % (i // 400, esc(text[i:i + 400])))
     log = os.path.join(os.path.dirname(root.rstrip("/")) or ".", "nimbus-visuals.log")
     if os.path.exists(log):
-        lines = [l.rstrip() for l in open(log, errors="replace") if l.startswith("[nimbus]")]
+        lines = [l.rstrip() for l in open(log, errors="replace")
+                 if l.startswith(("[nimbus]", "[nimbus-run]", "[nimbus-appdir]"))]
         for l in lines[-12:]:
             print("::notice title=nimbus-collect::%s" % esc(l)[:300])
 
