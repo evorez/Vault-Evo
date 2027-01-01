@@ -185,8 +185,10 @@ object Motion {
 object PressFeedback {
 
     private const val KEY_SCALE_PRESSED = 1234561
-    private const val KEY_PRESS_TINT = 1234562
-    private const val KEY_PRESS_TINT_COLOR = 1234563
+    // Two-argument View.setTag(int, Object) requires an application-specific
+    // id (>= 0x02000000); plain small constants throw at runtime.
+    private const val KEY_PRESS_TINT = 0x7f0f0001
+    private const val KEY_PRESS_TINT_COLOR = 0x7f0f0002
 
     /** Marks a control so its press state paints a translucent accent wash over the glass. */
     fun tintOnPress(view: View, tint: Int = 0) {
