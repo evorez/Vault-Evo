@@ -231,23 +231,33 @@ class VisualCaptureTest {
                 for (tab in tabs) {
                     DeviceTestHarness.click(a, tab)
                     DeviceTestHarness.idle()
+                    if (tab == tabs.first() && mode == Ui.THEME_DARK) {
+                        // The first frame of every run is captured before any
+                        // scrolling work: a hung scroll pass can no longer cost
+                        // the whole tab set (it once did).
+                        capture(a, "03-${tab.lowercase()}-$label-first")
+                    }
                     capture(a, "03-${tab.lowercase()}-$label")
                     if (mode == Ui.THEME_DARK) {
                         var scrolled = false
                         DeviceTestHarness.onMain {
                             val root = a.window.decorView
                             val scrollers = ArrayList<android.widget.ScrollView>()
-                            fun walk(v: android.view.View) {
+                            fun walk(v: android.view.View, depth: Int) {
+                                if (depth > 12) return
                                 if (v is android.widget.ScrollView) scrollers += v
-                                if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+                                if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i), depth + 1)
                             }
-                            walk(root)
+                            walk(root, 0)
                             val target = scrollers.maxByOrNull { sc ->
                                 sc.getChildAt(0)?.let { (it as? android.view.ViewGroup)?.childCount ?: 0 } ?: 0
                             }
-                            if (target != null && target.canScrollVertically(1)) {
-                                target.scrollTo(0, Int.MAX_VALUE)
-                                scrolled = true
+                            if (target != null) {
+                                val range = (target.getChildAt(0)?.height ?: 0) - target.height
+                                if (range > 0) {
+                                    target.scrollTo(0, range)
+                                    scrolled = true
+                                }
                             }
                         }
                         if (scrolled) {
@@ -255,11 +265,12 @@ class VisualCaptureTest {
                             capture(a, "03-${tab.lowercase()}-$label-bottom")
                             DeviceTestHarness.onMain {
                                 val root = a.window.decorView
-                                fun walk(v: android.view.View) {
+                                fun walk(v: android.view.View, depth: Int) {
+                                    if (depth > 12) return
                                     if (v is android.widget.ScrollView) v.scrollTo(0, 0)
-                                    if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+                                    if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i), depth + 1)
                                 }
-                                walk(root)
+                                walk(root, 0)
                             }
                             DeviceTestHarness.idle()
                         }

@@ -459,7 +459,7 @@ jobs:
             for f in capture-*.log recording-run.log; do
               [ -f "$f" ] || continue
               echo "--- $f"
-              grep -E "Starting [0-9]+ tests|FAILED|Exception|AssertionError|BUILD (SUCCESSFUL|FAILED)|tests on emulator|at in\\.evorez" "$f" | tail -30 || true
+              grep -E "Starting [0-9]+ tests|FAILED|Exception|AssertionError|BUILD (SUCCESSFUL|FAILED)|tests on emulator|at in\\.evorez|Process 'command|Caused by|There were failing|\tat |error:" "$f" | tail -25 || true
             done
             echo
             echo "== artifacts =="
