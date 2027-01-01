@@ -72,6 +72,7 @@ class VisualCaptureTest {
         // Ensure the shared drop folder exists (never cleared here: every test
         // method launches the app again and the captures accumulate).
         runCatching { outDir().mkdirs() }
+        runCatching { File("/sdcard/Download/nimbus-shots").mkdirs() }
         return a
     }
 
@@ -100,6 +101,10 @@ class VisualCaptureTest {
         }
         val bitmap = bmp ?: return
         val file = File(outDir(), "$name.png")
+        // Second copy in the shared Downloads sub-folder: the shell user (CI's
+        // adb) can read that path, while the app's own external files dir is
+        // not readable from adb and `run-as` cannot traverse /storage.
+        val mirror = File("/sdcard/Download/nimbus-shots/$name.png")
         FileOutputStream(file).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }
@@ -113,10 +118,9 @@ class VisualCaptureTest {
         // `run-as` starts in), and the destination folder is re-created here so
         // a missing folder can never silently swallow the copy.
         runCatching {
-            DeviceTestHarness.shell(
-                "mkdir -p /sdcard/Download/nimbus-shots && run-as " + DeviceTestHarness.appContext.packageName +
-                    " cat '" + file.absolutePath + "' > /sdcard/Download/nimbus-shots/$name.png 2>/dev/null || true"
-            )
+            if (mirror.parentFile?.mkdirs() == true || mirror.parentFile?.isDirectory == true) {
+                file.copyTo(mirror, overwrite = true)
+            }
         }
     }
 

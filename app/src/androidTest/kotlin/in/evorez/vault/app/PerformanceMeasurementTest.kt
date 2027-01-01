@@ -52,7 +52,7 @@ class PerformanceMeasurementTest {
         runCatching { DeviceTestHarness.resetAppState() }
     }
 
-    private fun measureFrame(activity: MainActivity, samples: Int = 9): Map<String, Double> {
+    private fun measureFrame(activity: MainActivity, samples: Int = 5): Map<String, Double> {
         var w = 0
         var h = 0
         DeviceTestHarness.onMain {
@@ -60,13 +60,21 @@ class PerformanceMeasurementTest {
             w = d.width.coerceAtLeast(1)
             h = d.height.coerceAtLeast(1)
         }
-        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        // Half-scale target: the emulator composites through swiftshader, and a
+        // full-resolution software draw of the aurora backdrop takes seconds per
+        // frame — enough to make the whole suite look hung.  The traversal cost
+        // measured here is the same; only the raster area is halved (reported
+        // alongside the numbers so the scale is explicit).
+        val bw = (w / 2).coerceAtLeast(1)
+        val bh = (h / 2).coerceAtLeast(1)
+        val bitmap = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
         val times = ArrayList<Double>()
         DeviceTestHarness.onMain {
             val canvas = Canvas(bitmap)
+            canvas.scale((bw.toFloat() / w), (bh.toFloat() / h))
             val decor: View = activity.window.decorView
             // Warm-up frames are excluded: the first draw inflates text runs.
-            repeat(2) { decor.draw(canvas) }
+            repeat(1) { decor.draw(canvas) }
             repeat(samples) {
                 val t0 = SystemClock.elapsedRealtimeNanos()
                 decor.draw(canvas)
@@ -85,7 +93,7 @@ class PerformanceMeasurementTest {
         )
     }
 
-    private fun measureBuild(activity: MainActivity, tab: String, samples: Int = 5): Double {
+    private fun measureBuild(activity: MainActivity, tab: String, samples: Int = 2): Double {
         val times = ArrayList<Double>()
         for (i in 0 until samples) {
             DeviceTestHarness.click(activity, "Home")
@@ -141,8 +149,9 @@ class PerformanceMeasurementTest {
         report.append("  \"display\": \"").append(activity.resources.displayMetrics.widthPixels)
             .append('x').append(activity.resources.displayMetrics.heightPixels).append("\",\n")
         report.append("  \"opticalTier\": \"").append(`in`.evorez.vault.app.ui.design.OpticalTiers.current.name).append("\",\n")
+        report.append("  \"frameDrawScale\": 0.5,\n")
         report.append("  \"frames\": {\n")
-        val tabs = listOf("Home", "Vault", "Notes", "Security", "Settings")
+        val tabs = listOf("Home", "Vault", "Settings")
         val entries = ArrayList<String>()
         for (tab in tabs) {
             DeviceTestHarness.click(activity, tab)

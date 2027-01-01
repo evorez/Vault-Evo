@@ -149,10 +149,12 @@ else
 fi
 rm -f "${OUT}/shots.tar"
 
-
+# The shared folder the capture suite mirrors every PNG into: the shell user can
+# read it, so it is the primary source.  Done last so it accounts for the whole
+# capture run.
 if timeout 30 adb shell ls "${CAPTURE_DIR}" >/dev/null 2>&1; then
   timeout 180 adb pull "${CAPTURE_DIR}" "${OUT}/shots-shared" >/dev/null 2>&1 || true
-  echo "[nimbus] pulled shared screenshots: $(find "${OUT}/shots-shared" -type f 2>/dev/null | wc -l) file(s)"
+  note "[nimbus] pulled shared screenshots: $(find "${OUT}/shots-shared" -type f 2>/dev/null | wc -l) file(s)"
 fi
 
 # Flatten whatever was pulled into nimbus-artifacts/ for a predictable artifact.
