@@ -29,11 +29,23 @@ def main(root):
             print("::warning title=nimbus-suite::%s tests=%s failures=%s errors=%s" % (
                 t.get("name"), t.get("tests"), t.get("failures"), t.get("errors")))
             for tc in t.iter("testcase"):
+                bad = False
                 for tag in ("failure", "error"):
                     for f in tc.findall(tag):
+                        bad = True
                         msg = f.get("message") or (f.text or "")
                         print("::error title=nimbus-%s::%s :: %s" % (
                             tc.get("name"), tag, esc(msg)[:600]))
+                if not bad:
+                    print("::notice title=nimbus-pass::%s :: ok (%.1fs)" % (
+                        tc.get("name"), float(tc.get("time") or 0)))
+    # The measured numbers, as annotations: the artifact itself is not always
+    # reachable from every network.
+    perf = os.path.join(root, "nimbus-perf.json")
+    if os.path.exists(perf):
+        text = open(perf, errors="replace").read()
+        for i in range(0, len(text), 400):
+            print("::notice title=nimbus-perf-%02d::%s" % (i // 400, esc(text[i:i + 400])))
     log = os.path.join(os.path.dirname(root.rstrip("/")) or ".", "nimbus-visuals.log")
     if os.path.exists(log):
         lines = [l.rstrip() for l in open(log, errors="replace") if l.startswith("[nimbus]")]

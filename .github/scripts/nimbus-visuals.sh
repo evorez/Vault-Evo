@@ -113,6 +113,9 @@ fi
 rm -f "${OUT}/shots.tar"
 
 timeout 30 adb shell "ls -la ${CAPTURE_DIR} 2>&1" | head -40 >> "${OUT}/nimbus-capture-status.txt" || true
+# Diagnostic: what the app actually wrote (visible through annotations).
+EXT_LIST="$(timeout 60 adb shell "run-as ${PKG} ls -la /storage/emulated/0/Android/data/${PKG}/files/nimbus-shots 2>&1" | tr '\n' ' ' | cut -c1-400)"
+echo "[nimbus] app external dir: ${EXT_LIST}"
 if timeout 30 adb shell ls "${CAPTURE_DIR}" >/dev/null 2>&1; then
   timeout 180 adb pull "${CAPTURE_DIR}" "${OUT}/shots-shared" >/dev/null 2>&1 || true
   echo "[nimbus] pulled shared screenshots: $(find "${OUT}/shots-shared" -type f 2>/dev/null | wc -l) file(s)"
