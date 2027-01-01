@@ -206,12 +206,28 @@ jobs:
           ls device-artifacts/nimbus 2>/dev/null | wc -l > device-artifacts/nimbus/count.txt
           true
 
+      # The capture classes run in the assertion shards too; publish their
+      # shared-storage copies here so the merge job sees the PNGs even when the
+      # dedicated visuals job is skipped.
+      - name: Collect NIMBUS screenshots from shared storage
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          if timeout 30 adb shell ls /sdcard/Download/nimbus-shots >/dev/null 2>&1; then
+            timeout 180 adb pull /sdcard/Download/nimbus-shots device-artifacts/nimbus-shared >/dev/null 2>&1 || true
+          fi
+          find device-artifacts/nimbus-shared -type f 2>/dev/null | wc -l
+          true
+
       - name: Upload NIMBUS visual evidence
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: evorez-vault-nimbus-screenshots-shard-${{ matrix.shard }}
-          path: device-artifacts/nimbus/
+          path: |
+            device-artifacts/nimbus/
+            device-artifacts/nimbus-shared/
           if-no-files-found: warn
           retention-days: 14
 

@@ -157,7 +157,11 @@ class PerformanceMeasurementTest {
         report.append(entries.joinToString(",\n")).append("\n  }\n}\n")
 
         val dir = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "nimbus-shots").also { it.mkdirs() }
-        File(dir, "nimbus-perf.json").writeText(report.toString())
+        val perfFile = File(dir, "nimbus-perf.json")
+        perfFile.writeText(report.toString())
+        runCatching {
+            DeviceTestHarness.shell("mkdir -p /sdcard/Download/nimbus-shots && cp '" + perfFile.absolutePath + "' /sdcard/Download/nimbus-shots/")
+        }
     }
 }
 

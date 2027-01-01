@@ -59,6 +59,7 @@ class VisualCaptureTest {
     private fun launch(): MainActivity {
         val a = DeviceTestHarness.launchMain()
         activity = a
+        runCatching { DeviceTestHarness.shell("rm -rf /sdcard/Download/nimbus-shots && mkdir -p /sdcard/Download/nimbus-shots") }
         return a
     }
 
@@ -92,6 +93,12 @@ class VisualCaptureTest {
         }
         bitmap.recycle()
         assertTrue("screenshot $name must exist", file.exists() && file.length() > 1024L)
+        // Also drop a copy in a shared location the CI shell user can always
+        // read (the per-app external dir is scoped storage).  Runs as the shell
+        // user through UiAutomation; failure here never fails the capture.
+        runCatching {
+            DeviceTestHarness.shell("mkdir -p /sdcard/Download/nimbus-shots && cp '" + file.absolutePath + "' /sdcard/Download/nimbus-shots/")
+        }
     }
 
     private fun setMode(mode: Int) {

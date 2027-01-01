@@ -74,6 +74,12 @@ else
   echo "[nimbus] run-as tar produced no archive"
 fi
 rm -f "${OUT}/shots.tar"
+# Primary source: the capture suite also copies every PNG (and nimbus-perf.json)
+# into shared storage, which the shell user can always list.
+if timeout 30 adb shell ls /sdcard/Download/nimbus-shots >/dev/null 2>&1; then
+  timeout 180 adb pull /sdcard/Download/nimbus-shots "${OUT}/shots-shared" >/dev/null 2>&1 || true
+  echo "[nimbus] pulled shared screenshots: $(find "${OUT}/shots-shared" -type f 2>/dev/null | wc -l) file(s)"
+fi
 # Fallback: some images were copied by the assertion shard's adb pull path.
 for dir in "/sdcard/Android/data/${PKG}/files/nimbus-shots" "/storage/emulated/0/Android/data/${PKG}/files/nimbus-shots"; do
   if timeout 30 adb shell ls "$dir" >/dev/null 2>&1; then
@@ -83,7 +89,7 @@ for dir in "/sdcard/Android/data/${PKG}/files/nimbus-shots" "/storage/emulated/0
 done
 
 # Flatten whatever was pulled into nimbus-artifacts/ for a predictable artifact.
-for sub in shots shots-fallback; do
+for sub in shots shots-shared shots-fallback; do
   if [ -d "${OUT}/${sub}" ]; then
     find "${OUT}/${sub}" -type f \( -name '*.png' -o -name '*.json' \) -exec mv -f {} "${OUT}/" \; 2>/dev/null || true
     rm -rf "${OUT}/${sub}"
