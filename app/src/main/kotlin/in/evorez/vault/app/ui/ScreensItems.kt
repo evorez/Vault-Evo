@@ -1,5 +1,6 @@
 package `in`.evorez.vault.app.ui
 
+import `in`.evorez.vault.app.ui.design.nimbusBackButton
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -499,13 +500,13 @@ fun VaultApp.showNoteEditor(frame: FrameLayout, noteId: String?) {
  */
 fun VaultApp.showBulkActions(frame: FrameLayout) {
     val vault = vault ?: return
-    val scroll = android.widget.ScrollView(this).apply {
+    val col = column()
+    frame.addView(android.widget.ScrollView(this).apply {
         isFillViewport = true
+        isVerticalScrollBarEnabled = false
         setBackgroundColor(0x00000000)
-        addView(column())
-    }
-    frame.addView(scroll)
-    val col = scroll.getChildAt(0) as LinearLayout
+        addView(col)
+    })
     val selected = HashSet<String>()
 
     col.addView(Text.label(this, "Bulk actions"))
@@ -522,10 +523,10 @@ fun VaultApp.showBulkActions(frame: FrameLayout) {
                 if (checked) selected += item.id else selected -= item.id
             }
         }
-        col.addView(box)
-        col.addView(spacer(4f))
+        col.addView(card(box))
+        col.addView(spacer(8f))
     }
-    col.addView(spacer(14f))
+    col.addView(spacer(8f))
 
     val folderField = field("Move to folder (blank = no folder)")
     val tagField = field("Tags to add (comma separated)")
@@ -573,19 +574,21 @@ fun VaultApp.showDevProject(frame: FrameLayout, itemId: String) {
         goHome(1)
         return
     }
-    val scroll = android.widget.ScrollView(this).apply {
+    val col = column()
+    frame.addView(android.widget.ScrollView(this).apply {
         isFillViewport = true
+        isVerticalScrollBarEnabled = false
         setBackgroundColor(0x00000000)
-        addView(column())
-    }
-    frame.addView(scroll)
-    val col = scroll.getChildAt(0) as LinearLayout
+        addView(col)
+    })
 
+    col.addView(nimbusBackButton(this, "Back") { goHome(1) })
+    col.addView(spacer(14f))
     col.addView(Text.label(this, "Developer project"))
     col.addView(spacer(6f))
     col.addView(Text.title(this, project.title, 22f))
-    col.addView(spacer(4f))
-    col.addView(Text.body(this, project.packageName ?: "no package name", 13f, Ui.Colors.textTertiary))
+    col.addView(spacer(10f))
+    col.addView(card(Text.body(this, project.packageName ?: "no package name", 12.5f, Ui.Colors.textSecondary)))
     col.addView(spacer(16f))
 
     col.addView(card(LinearLayout(this).apply {
