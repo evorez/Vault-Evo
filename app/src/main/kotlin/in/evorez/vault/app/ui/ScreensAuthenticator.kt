@@ -167,6 +167,10 @@ fun VaultApp.showAuthenticator(frame: FrameLayout) {
             }
             cardView.removeView(copyGlyph)
             cardView.addView(glyphWrap)
+            // Attach the row (this is the line that makes the entry visible:
+            // the groups below only add section labels).
+            col.addView(cardView)
+            col.addView(spacer(10f))
             rows += OtpRow(item, codeView, countdownView, ring, periodView)
         }
 
@@ -174,10 +178,7 @@ fun VaultApp.showAuthenticator(frame: FrameLayout) {
             if (items.isEmpty()) continue
             col.addView(Text.label(this, group?.name?.uppercase() ?: "UNGROUPED"))
             col.addView(spacer(8f))
-            for (item in items) {
-                addRow(item)
-                col.addView(spacer(10f))
-            }
+            for (item in items) addRow(item)
             col.addView(spacer(6f))
         }
 
