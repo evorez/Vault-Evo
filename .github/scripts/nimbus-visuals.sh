@@ -7,6 +7,24 @@
 # dir and are pulled into nimbus-artifacts/.  Every adb call is bounded.
 set -u
 
+# Resolve adb explicitly: the emulator runner puts platform-tools on PATH for
+# its own shell, but a sub-script can inherit an environment where plain `adb`
+# is not resolvable, and every adb step here is guarded — so a missing binary
+# would silently produce no screenshots.
+ADB="$(command -v adb || true)"
+if [ -z "${ADB}" ]; then
+  for cand in "${ANDROID_HOME:-}/platform-tools/adb" "${ANDROID_SDK_ROOT:-}/platform-tools/adb" \
+              "$HOME/Android/Sdk/platform-tools/adb" "/usr/local/lib/android/sdk/platform-tools/adb"; do
+    if [ -n "${cand}" ] && [ -x "${cand}" ]; then ADB="${cand}"; break; fi
+  done
+fi
+if [ -z "${ADB}" ]; then
+  ADB="$(find / -maxdepth 6 -type f -name adb -perm -u+x 2>/dev/null | head -1)"
+fi
+echo "[nimbus] adb -> ${ADB:-MISSING}"
+[ -n "${ADB}" ] || { echo "[nimbus] FATAL: no adb binary found"; exit 1; }
+export PATH="$(dirname "${ADB:-/usr/bin/adb}"):${PATH}"
+
 PKG="in.evorez.vault.agent2"
 OUT="nimbus-artifacts"
 LOG="nimbus-visuals.log"
@@ -76,5 +94,10 @@ ls -la "${OUT}" | sed -n '1,80p'
 echo "[nimbus] PNG files: $(find "${OUT}" -name '*.png' | wc -l)"
 echo "[nimbus] MP4 files: $(find "${OUT}" -name '*.mp4' | wc -l)"
 [ -f "${OUT}/nimbus-perf.json" ] && cat "${OUT}/nimbus-perf.json" || echo "[nimbus] no perf report found"
-# Never fail the job on artifact collection alone; the test logs carry failures.
+# A visuals run that collected nothing is a failure, not a quiet success.
+PNG_COUNT=$(find "${OUT}" -name '*.png' | wc -l)
+if [ "${PNG_COUNT}" -eq 0 ]; then
+  echo "::error title=nimbus-visuals::no screenshots were collected (adb=${ADB}, see ${LOG})"
+  exit 1
+fi
 exit 0
