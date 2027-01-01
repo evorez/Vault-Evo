@@ -203,7 +203,7 @@ jobs:
             break
           done
           find device-artifacts/nimbus -name '*.png' -print | sort
-          ls device-artifacts/nimbus 2>/dev/null | wc -l > device-artifacts/nimbus/count.txt
+          find device-artifacts/nimbus -type f | wc -l > device-artifacts/nimbus-count.txt
           true
 
       # The capture classes run in the assertion shards too; publish their
@@ -228,6 +228,7 @@ jobs:
           path: |
             device-artifacts/nimbus/
             device-artifacts/nimbus-shared/
+            device-artifacts/nimbus-count.txt
           if-no-files-found: warn
           retention-days: 14
 
@@ -473,6 +474,18 @@ jobs:
           else
             ANNOTATE "no nimbus-visuals.log was written"
           fi
+
+      - name: Upload NIMBUS screenshots for the merged evidence artifact
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: evorez-vault-nimbus-screenshots-shard-visuals
+          path: |
+            nimbus-artifacts/*.png
+            nimbus-artifacts/nimbus-perf.json
+            nimbus-artifacts/nimbus-interaction.mp4
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload NIMBUS screenshots, recording and performance numbers
         if: always()

@@ -61,11 +61,17 @@ class VisualCaptureTest {
         activity = a
         // Ensure the shared drop folder exists (never cleared here: every test
         // method launches the app again and the captures accumulate).
-        runCatching { DeviceTestHarness.shell("mkdir -p /sdcard/Download/nimbus-shots") }
+        runCatching { outDir().mkdirs() }
         return a
     }
 
     private fun outDir(): File {
+        // Shared, shell-readable drop folder: on API 35 the shell user cannot
+        // list /sdcard/Android/data/<pkg>/files, but it CAN read a sub-folder
+        // of Downloads that the app created.  A local copy is kept in the
+        // app's external files dir as a fallback.
+        val shared = File("/sdcard/Download/nimbus-shots")
+        if (shared.mkdirs() || shared.isDirectory) return shared
         val dir = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "nimbus-shots")
         dir.mkdirs()
         return dir

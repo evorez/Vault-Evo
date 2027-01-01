@@ -156,7 +156,9 @@ class PerformanceMeasurementTest {
         }
         report.append(entries.joinToString(",\n")).append("\n  }\n}\n")
 
-        val dir = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "nimbus-shots").also { it.mkdirs() }
+        val shared = File("/sdcard/Download/nimbus-shots")
+        val dir = (if (shared.mkdirs() || shared.isDirectory) shared
+                   else File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "nimbus-shots").also { it.mkdirs() })
         val perfFile = File(dir, "nimbus-perf.json")
         perfFile.writeText(report.toString())
         runCatching {

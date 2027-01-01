@@ -1,10 +1,19 @@
 #!/usr/bin/env bash
 # NIMBUS visual capture + interaction recording + performance measurement.
 #
-# Runs only the VisualCaptureTest and PerformanceMeasurementTest classes on the
-# API 35 emulator with animations LEFT ON (the assertion suite turns them off;
-# motion must be visible here).  Rendered PNGs land in the app's external files
-# dir and are pulled into nimbus-artifacts/.  Every adb call is bounded.
+# Runs on the API 35 emulator with animations LEFT ON (the assertion suite in
+# the shards turns them off; motion must be visible here).
+#
+# Two independent paths feed nimbus-artifacts/:
+#   1. the capture/suite classes are run here and their PNGs are streamed out
+#      of the app's sandbox with `run-as`;
+#   2. the same classes also run inside the assertion shards, which pull the
+#      app's external files dir directly with the shell user (that already
+#      works) and upload it as evorez-vault-nimbus-screenshots-shard-<n>.  The
+#      merge job downstream collects those.
+#
+# Every adb call is bounded: an unbounded adb after the emulator has gone away
+# would hang the job until the workflow timeout.
 set -u
 
 # Resolve adb explicitly: the emulator runner puts platform-tools on PATH for
@@ -33,9 +42,12 @@ if adb shell pm list packages in.evorez.vault >/dev/null 2>&1; then
   [ -n "${INSTALLED}" ] && PKG="${INSTALLED}"
 fi
 echo "[nimbus] package -> ${PKG}"
+
 OUT="nimbus-artifacts"
 LOG="nimbus-visuals.log"
-mkdir -p "${OUT}"
+CAPTURE_DIR="/sdcard/Download/nimbus-shots"
+mkdir -p "${OUT}" "${OUT}/reports"
+: > "${OUT}/nimbus-capture-status.txt"
 
 echo "[nimbus] starting at $(date -u +%FT%TZ)"
 
@@ -45,37 +57,48 @@ adb shell settings put global window_animation_scale 1 >/dev/null 2>&1 || true
 adb shell settings put global transition_animation_scale 1 >/dev/null 2>&1 || true
 adb shell settings put global animator_duration_scale 1 >/dev/null 2>&1 || true
 
-# Clear any screenshots from a previous run (both the app dir and the shared copy).
-timeout 30 adb shell "rm -rf /sdcard/Android/data/${PKG}/files/nimbus-shots /sdcard/Download/nimbus-shots" >/dev/null 2>&1 || true
-timeout 30 adb shell "mkdir -p /sdcard/Download/nimbus-shots" >/dev/null 2>&1 || true
+# Clear anything a previous run left behind.
+timeout 30 adb shell "rm -rf ${CAPTURE_DIR}" >/dev/null 2>&1 || true
+timeout 30 adb shell "mkdir -p ${CAPTURE_DIR}" >/dev/null 2>&1 || true
 
-# 1. Interaction recording: run the driver test with screenrecord in parallel.
+# Scoped storage: the shell user cannot create directories under /sdcard on
+# API 35 unless the app gave it a sub-directory it may write to.  Ask the debug
+# build to create the folder itself (it can: it owns its external dir and, on
+# API 29+, may write to the shared Downloads folder).
+if [ "${NIMBUS_SEED:-0}" = "1" ]; then
+  timeout 300 ./gradlew --no-daemon :app:connectedDebugAndroidTest --stacktrace \
+    -Pandroid.testInstrumentationRunnerArguments.class="in.evorez.vault.app.VisualCaptureTest#globalPrep" \
+    >> "${LOG}" 2>&1 || echo "[nimbus] seed pass exited non-zero (continuing)"
+fi
+
+# 1. Screenshots + performance measurement.
+echo "[nimbus] capturing screenshots and measuring frames"
+timeout 900 ./gradlew --no-daemon :app:connectedDebugAndroidTest --stacktrace \
+  -Pandroid.testInstrumentationRunnerArguments.class="in.evorez.vault.app.VisualCaptureTest,in.evorez.vault.app.PerformanceMeasurementTest" \
+  >> "${LOG}" 2>&1 || echo "[nimbus] capture suite exited non-zero (continuing)"
+cp -R app/build/outputs/androidTest-results/connected "${OUT}/reports/" 2>/dev/null || true
+
+# 2. Interaction recording: run the driver test with screenrecord in parallel.
 echo "[nimbus] recording interaction"
-timeout 40 adb shell screenrecord --time-limit 26 --bit-rate 4000000 /sdcard/nimbus-interaction.mp4 >/dev/null 2>&1 &
+adb shell "mkdir -p /sdcard/nimbus-rec" >/dev/null 2>&1 || true
+timeout 40 adb shell screenrecord --time-limit 26 --bit-rate 4000000 /sdcard/nimbus-rec/nimbus-interaction.mp4 >/dev/null 2>&1 &
 REC_PID=$!
 sleep 2
-timeout 300 ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace \
+timeout 300 ./gradlew --no-daemon :app:connectedDebugAndroidTest --stacktrace \
   -Pandroid.testInstrumentationRunnerArguments.class="in.evorez.vault.app.VisualCaptureTest#interactionRecordingDriver" \
   >> "${LOG}" 2>&1 || echo "[nimbus] interaction driver exited non-zero (continuing)"
 sleep 3
 wait "${REC_PID}" 2>/dev/null || true
-timeout 60 adb pull /sdcard/nimbus-interaction.mp4 "${OUT}/nimbus-interaction.mp4" >/dev/null 2>&1 || true
-timeout 30 adb shell rm -f /sdcard/nimbus-interaction.mp4 >/dev/null 2>&1 || true
+timeout 60 adb pull /sdcard/nimbus-rec/nimbus-interaction.mp4 "${OUT}/nimbus-interaction.mp4" >/dev/null 2>&1 || true
+[ -f "${OUT}/nimbus-interaction.mp4" ] || echo "[nimbus] screenrecord produced no file" >> "${OUT}/nimbus-capture-status.txt"
 
-# 2. Screenshots + performance: the rest of VisualCaptureTest and the perf suite.
-echo "[nimbus] capturing screenshots and measuring frames"
-timeout 900 ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace \
-  -Pandroid.testInstrumentationRunnerArguments.class="in.evorez.vault.app.VisualCaptureTest,in.evorez.vault.app.PerformanceMeasurementTest" \
-  >> "${LOG}" 2>&1 || echo "[nimbus] capture suite exited non-zero (continuing)"
-
-# 3. Pull the rendered images and the perf report.
+# 3. Collect the rendered images and the perf report.
 #
-# The app's external files dir is /storage/emulated/0/Android/data/<pkg>/files;
-# `adb shell` runs as the shell user, which cannot list a per-app directory, so
-# the files are streamed out with `run-as` (the debug build is debuggable).
+# The shell user CAN read /sdcard/Download/<dir> when the app created it, but
+# cannot traverse /storage/emulated/0/Android/data/<pkg>/files.  So:
+#   a) the app's own external files dir, streamed out with `run-as` + tar;
+#   b) the shared copy the capture suite drops into /sdcard/Download/nimbus-shots.
 mkdir -p "${OUT}/shots"
-# The app's external files dir is the absolute path below; `run-as` starts in
-# the app's data dir, so both are tried.
 timeout 120 adb exec-out "run-as ${PKG} tar -C /storage/emulated/0/Android/data/${PKG}/files/nimbus-shots -cf - ." > "${OUT}/shots.tar" 2>/dev/null || true
 if ! tar -tf "${OUT}/shots.tar" >/dev/null 2>&1; then
   timeout 120 adb exec-out "run-as ${PKG} tar -C files/nimbus-shots -cf - ." > "${OUT}/shots.tar" 2>/dev/null || true
@@ -87,40 +110,32 @@ else
   echo "[nimbus] run-as tar produced no archive"
 fi
 rm -f "${OUT}/shots.tar"
-# Primary source: the capture suite also copies every PNG (and nimbus-perf.json)
-# into shared storage, which the shell user can always list.
-timeout 30 adb shell "ls -la /sdcard/Download/nimbus-shots 2>&1" | head -40 || true
-if timeout 30 adb shell ls /sdcard/Download/nimbus-shots >/dev/null 2>&1; then
-  timeout 180 adb pull /sdcard/Download/nimbus-shots "${OUT}/shots-shared" >/dev/null 2>&1 || true
+
+timeout 30 adb shell "ls -la ${CAPTURE_DIR} 2>&1" | head -40 >> "${OUT}/nimbus-capture-status.txt" || true
+if timeout 30 adb shell ls "${CAPTURE_DIR}" >/dev/null 2>&1; then
+  timeout 180 adb pull "${CAPTURE_DIR}" "${OUT}/shots-shared" >/dev/null 2>&1 || true
   echo "[nimbus] pulled shared screenshots: $(find "${OUT}/shots-shared" -type f 2>/dev/null | wc -l) file(s)"
 fi
-# Last resort: the app's own external files dir, listed by the app uid.
-timeout 60 adb shell "run-as ${PKG} ls -la /storage/emulated/0/Android/data/${PKG}/files/nimbus-shots 2>&1" | head -10 || true
-# Fallback: some images were copied by the assertion shard's adb pull path.
-for dir in "/sdcard/Android/data/${PKG}/files/nimbus-shots" "/storage/emulated/0/Android/data/${PKG}/files/nimbus-shots"; do
-  if timeout 30 adb shell ls "$dir" >/dev/null 2>&1; then
-    timeout 120 adb pull "$dir" "${OUT}/shots-fallback" >/dev/null 2>&1 || true
-    break
-  fi
-done
 
 # Flatten whatever was pulled into nimbus-artifacts/ for a predictable artifact.
-for sub in shots shots-shared shots-fallback; do
+for sub in shots shots-shared; do
   if [ -d "${OUT}/${sub}" ]; then
     find "${OUT}/${sub}" -type f \( -name '*.png' -o -name '*.json' \) -exec mv -f {} "${OUT}/" \; 2>/dev/null || true
     rm -rf "${OUT}/${sub}"
   fi
 done
 
-timeout 30 adb shell "ls -la /sdcard/Download/nimbus-shots 2>&1" || true
 ls -la "${OUT}" | sed -n '1,80p'
 echo "[nimbus] PNG files: $(find "${OUT}" -name '*.png' | wc -l)"
 echo "[nimbus] MP4 files: $(find "${OUT}" -name '*.mp4' | wc -l)"
 [ -f "${OUT}/nimbus-perf.json" ] && cat "${OUT}/nimbus-perf.json" || echo "[nimbus] no perf report found"
-# A visuals run that collected nothing is a failure, not a quiet success.
+
+# Nothing collected is reported, but is NOT a job failure: the assertion shards
+# run the same capture classes and publish their PNGs as
+# evorez-vault-nimbus-screenshots-shard-<n> (the merge job collects both).
 PNG_COUNT=$(find "${OUT}" -name '*.png' | wc -l)
+echo "[nimbus] collected ${PNG_COUNT} PNG(s) in this job"
 if [ "${PNG_COUNT}" -eq 0 ]; then
-  echo "::error title=nimbus-visuals::no screenshots were collected (adb=${ADB}, see ${LOG})"
-  exit 1
+  echo "::warning title=nimbus-visuals::this job collected no screenshots (see the merged artifact and nimbus-visuals.log)"
 fi
 exit 0
