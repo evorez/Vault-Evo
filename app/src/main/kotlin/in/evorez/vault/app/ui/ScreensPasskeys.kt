@@ -4,6 +4,10 @@ import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import `in`.evorez.vault.app.ui.design.Icon
+import `in`.evorez.vault.app.ui.design.IconView
+import `in`.evorez.vault.app.ui.design.nimbusBackButton
+import `in`.evorez.vault.app.ui.design.nimbusScroll
 import `in`.evorez.vault.core.audit.AuditLog
 import `in`.evorez.vault.core.model.PasskeyItem
 import `in`.evorez.vault.core.webauthn.PasskeyOps
@@ -19,23 +23,20 @@ import `in`.evorez.vault.core.webauthn.PasskeyOps
 fun VaultApp.showPasskeys(frame: FrameLayout) {
     val app = this
     val vault = vault ?: return
-    val scroll = android.widget.ScrollView(this).apply {
-        isFillViewport = true
-        setBackgroundColor(0x00000000)
-    }
-    frame.addView(scroll)
     val col = column()
-    scroll.addView(col)
+    frame.addView(nimbusScroll(this) { col })
 
+    col.addView(nimbusBackButton(this, "Back to security") { render { showAutofillSecurity(it) } })
+    col.addView(spacer(14f))
     col.addView(Text.label(this, "Passkeys"))
     col.addView(spacer(6f))
-    col.addView(Text.title(this, "Passkeys", 22f))
-    col.addView(spacer(4f))
-    col.addView(Text.body(
+    col.addView(Text.title(this, "Passkeys", 24f))
+    col.addView(spacer(10f))
+    col.addView(card(Text.body(
         this,
         "Passkeys are stored encrypted in the vault. Android offers them through Credential Manager while the vault is unlocked.",
-        12.5f, Ui.Colors.textTertiary
-    ))
+        12.5f, Ui.Colors.textSecondary
+    )))
     col.addView(spacer(14f))
 
     col.addView(primaryButton("Create a passkey") {
@@ -56,8 +57,18 @@ fun VaultApp.showPasskeys(frame: FrameLayout) {
                     .distinct().joinToString(" · ").ifBlank { "Passkey" }
                 col.addView(card(LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    addView(Text.title(app, who, 15f))
-                    addView(spacer(2f))
+                    val head = LinearLayout(app).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = android.view.Gravity.CENTER_VERTICAL
+                    }
+                    head.addView(IconView(app).apply {
+                        icon = Icon.KEY
+                        tint = Ui.Colors.accent
+                        weightDp = 2f
+                    }, LinearLayout.LayoutParams(Ui.dp(app, 18f), Ui.dp(app, 18f)).apply { marginEnd = Ui.dp(app, 10f) })
+                    head.addView(Text.title(app, who, 15f), LinearLayout.LayoutParams(0, -2, 1f))
+                    addView(head)
+                    addView(spacer(4f))
                     addView(Text.body(app, "Created ${android.text.format.DateFormat.getDateFormat(app).format(p.createdAt)} · used ${p.signCount} time(s)", 12f, Ui.Colors.textTertiary))
                     addView(spacer(8f))
                     addView(secondaryButton("Delete passkey") {
@@ -101,19 +112,16 @@ fun VaultApp.showPasskeys(frame: FrameLayout) {
 fun VaultApp.showCreatePasskey(frame: FrameLayout) {
     val app = this
     val vault = vault ?: return
-    val scroll = android.widget.ScrollView(this).apply {
-        isFillViewport = true
-        setBackgroundColor(0x00000000)
-    }
-    frame.addView(scroll)
     val col = column()
-    scroll.addView(col)
+    frame.addView(nimbusScroll(this) { col })
 
+    col.addView(nimbusBackButton(this, "Cancel") { render { showPasskeys(it) } })
+    col.addView(spacer(14f))
     col.addView(Text.label(this, "New passkey"))
-    col.addView(spacer(8f))
-    col.addView(Text.title(this, "Create a passkey", 22f))
     col.addView(spacer(6f))
-    col.addView(Text.body(this, "The passkey is bound to the website's domain and only offered to that site.", 12.5f, Ui.Colors.textTertiary))
+    col.addView(Text.title(this, "Create a passkey", 22f))
+    col.addView(spacer(10f))
+    col.addView(card(Text.body(this, "The passkey is bound to the website's domain and only offered to that site.", 12.5f, Ui.Colors.textSecondary)))
     col.addView(spacer(14f))
 
     val siteField = field("Website (e.g. github.com)", "")
