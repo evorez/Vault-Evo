@@ -438,6 +438,40 @@ jobs:
           python3 .github/scripts/contact-sheet.py nimbus-artifacts docs/design/screens
           ls -la docs/design/screens || true
 
+      # Text report committed next to the PNGs: job logs and artifacts live on a
+      # blob host that is not reachable from every network, and check-run
+      # annotations are capped, so the diagnostics are also written into the repo.
+      - name: Write the NIMBUS capture report into docs/design/screens
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          mkdir -p docs/design/screens
+          REPORT=docs/design/screens/nimbus-capture-report.txt
+          {
+            echo "NIMBUS capture report — run ${{ github.run_id }} — commit ${{ github.sha }}"
+            echo "generated $(date -u +%FT%TZ)"
+            echo
+            echo "== collector diagnostics =="
+            cat nimbus-diag.txt 2>/dev/null || echo "(no nimbus-diag.txt)"
+            echo
+            echo "== capture gradle log (tail) =="
+            tail -60 capture-run.log 2>/dev/null || echo "(no capture-run.log)"
+            echo
+            echo "== suite results =="
+            for xml in $(find nimbus-artifacts/reports -name 'TEST-*.xml' | sort); do
+              echo "--- $xml"
+              head -c 2000 "$xml"
+              echo
+              grep -o '<testcase name="[^"]*"' "$xml" | sed 's/<testcase name=/  case /' || true
+            done
+            echo
+            echo "== artifacts =="
+            ls -la nimbus-artifacts 2>/dev/null | head -60
+          } > "$REPORT"
+          wc -l "$REPORT"
+          ls -la docs/design/screens | head -20
+
       - name: Commit rendered screenshots into docs/design/screens
         if: always()
         shell: bash

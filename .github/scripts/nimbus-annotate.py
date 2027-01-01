@@ -47,9 +47,8 @@ def main(root):
                         msg = f.get("message") or (f.text or "")
                         print("::error title=nimbus-%s::%s :: %s" % (
                             tc.get("name"), tag, esc(msg)[:600]))
-                if not bad:
-                    print("::notice title=nimbus-pass::%s :: ok (%.1fs)" % (
-                        tc.get("name"), float(tc.get("time") or 0)))
+                # Failures are annotated; passing cases are summarised by the
+                # suite line above (annotations are capped per job).
     # The measured numbers, as annotations: the artifact itself is not always
     # reachable from every network.
     perf = os.path.join(root, "nimbus-perf.json")
