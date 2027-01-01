@@ -30,4 +30,31 @@ set +x
 
 echo "${RC}" > "${STATUS}"
 echo "[run-device-tests] gradle exit code ${RC}"
+
+# ---------------------------------------------------------------------------
+# NIMBUS interaction recording (shard 0 only, after the assertion suite).
+#
+# The visual driver test performs genuine tab switches and a drag across the
+# liquid navigation bar; screenrecord captures the device while it runs so the
+# artifact contains a real interaction recording (not a re-encoded slideshow).
+# Every step is bounded and failure here never changes the suite's exit code.
+# ---------------------------------------------------------------------------
+if [ "${SHARD_INDEX}" = "0" ]; then
+    echo "[run-device-tests] NIMBUS interaction recording"
+    STATE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+    OUT_DIR="${STATE_ROOT}/device-artifacts/nimbus"
+    mkdir -p "${OUT_DIR}"
+    # Cap the capture at 24 s; the driver test runs ~9 s of interaction.
+    timeout 40 adb shell screenrecord --time-limit 24 --bit-rate 4000000 --size 720x1560 /sdcard/nimbus-interaction.mp4 >/dev/null 2>&1 &
+    REC_PID=$!
+    sleep 2
+    DRIVER_ARGS=(android.testInstrumentationRunnerArguments.class=in.evorez.vault.app.VisualCaptureTest#interactionRecordingDriver)
+    timeout 240 ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace "${DRIVER_ARGS[@]}" \
+      >> "${LOG}" 2>&1 || echo "[run-device-tests] interaction driver finished non-zero"
+    sleep 3
+    wait "${REC_PID}" 2>/dev/null || true
+    timeout 60 adb pull /sdcard/nimbus-interaction.mp4 "${OUT_DIR}/nimbus-interaction.mp4" >/dev/null 2>&1 || true
+    timeout 30 adb shell rm -f /sdcard/nimbus-interaction.mp4 >/dev/null 2>&1 || true
+    ls -la "${OUT_DIR}" 2>/dev/null || true
+fi
 exit "${RC}"

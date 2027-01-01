@@ -178,6 +178,37 @@ jobs:
           echo
           exit 0
 
+      # NIMBUS screenshots + interaction recording.  The instrumented suite
+      # renders the real Activity to PNGs in the app's external files dir; the
+      # driver test performs genuine tab switches and a nav drag while
+      # screenrecord captures the device.  Every adb call is bounded so a dead
+      # emulator can never hang the job.
+      - name: Collect NIMBUS screenshots and recording
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          mkdir -p device-artifacts/nimbus
+          PKG="in.evorez.vault.agent2"
+          # Pull whatever the capture suite wrote, bounded by a short timeout.
+          for dir in "/sdcard/Android/data/$PKG/files/nimbus-shots" "/storage/emulated/0/Android/data/$PKG/files/nimbus-shots"; do
+            timeout 30 adb shell ls "$dir" >/dev/null 2>&1 || continue
+            timeout 60 adb pull "$dir" device-artifacts/nimbus/ >/dev/null 2>&1
+            break
+          done
+          find device-artifacts/nimbus -name '*.png' -print | sort
+          ls device-artifacts/nimbus 2>/dev/null | wc -l > device-artifacts/nimbus/count.txt
+          true
+
+      - name: Upload NIMBUS visual evidence
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: evorez-vault-nimbus-screenshots-shard-${{ matrix.shard }}
+          path: device-artifacts/nimbus/
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Upload device test reports
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
