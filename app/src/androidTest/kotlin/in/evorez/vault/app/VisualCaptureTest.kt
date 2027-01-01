@@ -209,7 +209,15 @@ class VisualCaptureTest {
             DeviceTestHarness.onMain { a.dismissOverlay() }
             DeviceTestHarness.idle()
 
-            // Context menu over the vault list.
+            // Context menu over the vault list.  The sheet was dismissed with a
+            // fade-in flight on the backdrop, so wait until the overlay layer is
+            // really empty before opening the menu.
+            assertTrue(
+                "overlay must be dismissed before the context-menu capture",
+                DeviceTestHarness.waitUntil(3_000L) { !(a.overlayLayer()?.hasOverlay ?: false) }
+            )
+            DeviceTestHarness.click(a, "Home")
+            DeviceTestHarness.idle()
             DeviceTestHarness.click(a, "Vault")
             DeviceTestHarness.idle()
             DeviceTestHarness.onMain {

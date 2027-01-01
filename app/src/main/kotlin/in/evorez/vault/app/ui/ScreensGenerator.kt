@@ -80,6 +80,15 @@ fun VaultApp.showGeneratorSheet(prefill: ((String) -> Unit)? = null) {
     }
 
     val body = nimbusSheetBody(this, "Password generator", "Generated on-device with a CSPRNG. Nothing is stored.") { sheet ->
+        // A close control at the top of the sheet: dragging the handle down also
+        // dismisses, but a tap target is the accessible path.
+        val closeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+        }
+        closeRow.addView(nimbusSecondaryButton(this, "Close", compact = true) { overlay.dismiss() })
+        sheet.addView(closeRow)
         // Output card
         sheet.addView(nimbusCard(this, Nimbus.R_CARD, elevated = true, padH = 16f, padV = 16f) { card ->
             output = Text.mono(this, "", 17f, Ui.Colors.textPrimary).apply {

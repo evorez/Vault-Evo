@@ -45,7 +45,10 @@ fun VaultApp.showOnboarding(frame: FrameLayout) {
     val col = column()
     scroll.addView(col)
 
-    col.addView(safeAreaSpacer(28f))
+    // SafeArea.top already offsets the content root above the status bar; one
+    // small extra spacer here keeps the brand mark off the cut-out without
+    // doubling the inset (a second full top inset pushed everything down).
+    col.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(1, Ui.dp(app, 18f)) })
     // Brand mark: a concentric glass orb with the accent glow inside it.
     val mark = FrameLayout(this).apply {
         background = Material.plate(app, Ui.Colors.accentMuted, 64f, 32f)
@@ -64,12 +67,15 @@ fun VaultApp.showOnboarding(frame: FrameLayout) {
         typeface = Ui.typeface(Typeface.BOLD)
     })
     col.addView(spacer(10f))
-    col.addView(Text.display(this, "Your vault.\nNobody else's.", 34f))
+    col.addView(Text.display(this, "Your vault.\nNobody else's.", 30f))
     col.addView(spacer(10f))
     col.addView(Text.body(this, "Offline, encrypted, and entirely yours. No account, no cloud, no telemetry.", 15f))
     col.addView(spacer(28f))
 
     // --- feature cards (staggered rise on entry)
+    // The cascade is driven by one animator per card; the intro copy above is
+    // held at full opacity (never animated) so a software-rendered frame never
+    // shows a half-faded ghost over it.
     val features = listOf(
         Triple(Icon.KEY, "Passwords & passkeys", "Logins, TOTP, password health and a real backup doctor."),
         Triple(Icon.NOTE, "Encrypted notes", "Rich notes with version history, kept inside the same vault."),

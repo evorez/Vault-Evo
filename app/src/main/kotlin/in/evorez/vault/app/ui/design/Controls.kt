@@ -80,6 +80,9 @@ fun nimbusSecondaryButton(
     setTextColor(tint ?: Ui.Colors.textPrimary)
     typeface = Ui.typeface(550)
     includeFontPadding = false
+    // Secondary CTAs wrap instead of clipping on narrow screens, and the pill
+    // radius just becomes a tall capsule when they do.
+    setLineSpacing(Ui.dp(context, 2f).toFloat(), 1.1f)
     background = Material.glass(context, Nimbus.R_PILL)
     setPadding(
         Ui.dp(context, if (compact) 14f else 16f), Ui.dp(context, if (compact) 9f else 13f),
