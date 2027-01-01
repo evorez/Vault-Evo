@@ -162,7 +162,10 @@ class VisualCaptureTest {
             DeviceTestHarness.awaitText(a, "Locked")
             for ((mode, label) in listOf(Ui.THEME_DARK to "dark", Ui.THEME_LIGHT to "light", Ui.THEME_AMOLED to "amoled")) {
                 setMode(mode)
-                DeviceTestHarness.rerender(a)
+                // Re-render the lock screen for the new palette.  The harness'
+                // generic rerender can land on the shell that sits behind the
+                // lock, so the lock screen is rendered explicitly.
+                DeviceTestHarness.onMain { a.render { a.showLock(it) } }
                 DeviceTestHarness.awaitText(a, "Locked")
                 capture(a, "02-lock-$label")
             }
@@ -186,6 +189,38 @@ class VisualCaptureTest {
                     DeviceTestHarness.click(a, tab)
                     DeviceTestHarness.idle()
                     capture(a, "03-${tab.lowercase()}-$label")
+                    // The bottom half of each tab (About, vault actions, lists)
+                    // is captured too: scroll the persistent content scroller to
+                    // the end and take a second frame.
+                    var scrolled = false
+                    DeviceTestHarness.onMain {
+                        val root = a.window.decorView
+                        val scrollers = ArrayList<android.view.View>()
+                        fun walk(v: android.view.View) {
+                            if (v is android.widget.ScrollView) scrollers += v
+                            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+                        }
+                        walk(root)
+                        val target = scrollers.maxByOrNull { it.childCount }
+                        if (target != null && target.canScrollVertically(1)) {
+                            target.scrollTo(0, Int.MAX_VALUE)
+                            scrolled = true
+                        }
+                    }
+                    if (scrolled) {
+                        DeviceTestHarness.idle()
+                        capture(a, "03-${tab.lowercase()}-$label-bottom")
+                        // Back to the top for the next tab / theme.
+                        DeviceTestHarness.onMain {
+                            val root = a.window.decorView
+                            fun walk(v: android.view.View) {
+                                if (v is android.widget.ScrollView) v.scrollTo(0, 0)
+                                if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+                            }
+                            walk(root)
+                        }
+                        DeviceTestHarness.idle()
+                    }
                 }
             }
             setMode(Ui.THEME_DARK)
