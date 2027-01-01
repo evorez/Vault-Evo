@@ -1,25 +1,25 @@
-NIMBUS capture report — run 53190335507 — commit 5375843b246eb3ba50c27e0b4e40293cc6431756
-generated 2027-01-01T21:18:49Z
+NIMBUS capture report — run 53202410813 — commit 1996c2d636b8824b3625da0f5db9c3d8152ec2df
+generated 2027-01-01T22:59:38Z
 
 == collector diagnostics ==
-[nimbus] starting at 2027-01-01T19:50:10Z
+[nimbus] starting at 2027-01-01T21:31:02Z
 [nimbus] capturing screenshots and measuring frames
 [nimbus] capture 1/6: capturesOnboardingInEveryTheme
-[nimbus] capturesOnboardingInEveryTheme: Finished 1 tests on emulator-5554 - 15 BUILD SUCCESSFUL in 3m 52s 
+[nimbus] capturesOnboardingInEveryTheme: Finished 1 tests on emulator-5554 - 15 BUILD SUCCESSFUL in 2m 48s 
 [nimbus] app dir after capturesOnboardingInEveryTheme: run-as: unknown package: in.evorez.vault.agent2 
 [nimbus] capture 2/6: capturesLockScreenInEveryTheme
-[nimbus] capturesLockScreenInEveryTheme exited non-zero (continuing)
-[nimbus] capturesLockScreenInEveryTheme: Finished 1 tests on emulator-5554 - 15 BUILD FAILED in 1m 55s 
+[nimbus] capturesLockScreenInEveryTheme: Finished 1 tests on emulator-5554 - 15 BUILD SUCCESSFUL in 3m 6s 
 [nimbus] app dir after capturesLockScreenInEveryTheme: run-as: unknown package: in.evorez.vault.agent2 
 [nimbus] capture 3/6: capturesEveryTabInEveryTheme
 [nimbus] capturesEveryTabInEveryTheme exited non-zero (continuing)
 [nimbus] capturesEveryTabInEveryTheme: emulator-5554 - 15 Tests 0/1 completed. (0 skipped) (0 failed) 
 [nimbus] app dir after capturesEveryTabInEveryTheme: ls: /storage/emulated/0/Android/data/in.evorez.vault.agent2/files/nimbus-shots: Permission denied 
 [nimbus] capture 4/6: capturesGeneratorSheetAndContextMenu
-[nimbus] capturesGeneratorSheetAndContextMenu: Finished 1 tests on emulator-5554 - 15 BUILD SUCCESSFUL in 2m 25s 
-[nimbus] app dir after capturesGeneratorSheetAndContextMenu: run-as: unknown package: in.evorez.vault.agent2 
+[nimbus] capturesGeneratorSheetAndContextMenu exited non-zero (continuing)
+[nimbus] capturesGeneratorSheetAndContextMenu: emulator-5554 - 15 Tests 0/1 completed. (0 skipped) (0 failed) 
+[nimbus] app dir after capturesGeneratorSheetAndContextMenu: ls: /storage/emulated/0/Android/data/in.evorez.vault.agent2/files/nimbus-shots: Permission denied 
 [nimbus] capture 5/6: capturesTheThreeOpticalTiers
-[nimbus] capturesTheThreeOpticalTiers: Finished 1 tests on emulator-5554 - 15 BUILD SUCCESSFUL in 7m 45s 
+[nimbus] capturesTheThreeOpticalTiers: Finished 1 tests on emulator-5554 - 15 BUILD SUCCESSFUL in 1m 10s 
 [nimbus] app dir after capturesTheThreeOpticalTiers: run-as: unknown package: in.evorez.vault.agent2 
 [nimbus] capture 6/6: capturesAuthenticatorAndItemEditor
 [nimbus] capturesAuthenticatorAndItemEditor exited non-zero (continuing)
@@ -32,259 +32,63 @@ generated 2027-01-01T21:18:49Z
 [nimbus] interaction driver exited non-zero (continuing)
 [nimbus] pulled /sdcard/Android/data/in.evorez.vault.agent2/files/nimbus-shots: 0 file(s)
 [nimbus] run-as tar produced no archive
-[nimbus] pulled shared screenshots: 8 file(s)
-[nimbus] PNG files: 8
+[nimbus] pulled shared screenshots: 24 file(s)
+[nimbus] PNG files: 24
 [nimbus] MP4 files: 1
 [nimbus] TEST-emulator-5554: 
 
-== capture gradle logs (tail) ==
+== capture gradle logs (test outcomes) ==
 --- capture-capturesAuthenticatorAndItemEditor.log
-> Task :app:generateDebugAndroidTestAssets UP-TO-DATE
-> Task :app:mergeDebugAndroidTestAssets UP-TO-DATE
-> Task :app:compressDebugAndroidTestAssets UP-TO-DATE
-> Task :app:desugarDebugAndroidTestFileDependencies UP-TO-DATE
-> Task :app:dexBuilderDebugAndroidTest UP-TO-DATE
-> Task :app:mergeDebugAndroidTestGlobalSynthetics UP-TO-DATE
-> Task :app:processDebugAndroidTestJavaRes UP-TO-DATE
-> Task :app:mergeDebugAndroidTestJavaResource UP-TO-DATE
-> Task :app:checkDebugAndroidTestDuplicateClasses UP-TO-DATE
-> Task :app:mergeExtDexDebugAndroidTest UP-TO-DATE
-> Task :app:mergeLibDexDebugAndroidTest UP-TO-DATE
-> Task :app:mergeProjectDexDebugAndroidTest UP-TO-DATE
-> Task :app:mergeDebugAndroidTestJniLibFolders UP-TO-DATE
-> Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
-> Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
-> Task :app:validateSigningDebugAndroidTest UP-TO-DATE
-> Task :app:writeDebugAndroidTestSigningConfigVersions UP-TO-DATE
-> Task :app:packageDebugAndroidTest UP-TO-DATE
-> Task :app:createDebugAndroidTestApkListingFileRedirect UP-TO-DATE
-[EmulatorConsole]: Failed to start Emulator console for 5554
-
-> Task :app:connectedDebugAndroidTest
 Starting 1 tests on emulator-5554 - 15
-
-emulator-5554 - 15 Tests 0/1 completed. (0 skipped) (0 failed)
 --- capture-capturesEveryTabInEveryTheme.log
-> Task :app:generateDebugAndroidTestAssets UP-TO-DATE
-> Task :app:mergeDebugAndroidTestAssets UP-TO-DATE
-> Task :app:compressDebugAndroidTestAssets UP-TO-DATE
-> Task :app:desugarDebugAndroidTestFileDependencies UP-TO-DATE
-> Task :app:dexBuilderDebugAndroidTest UP-TO-DATE
-> Task :app:mergeDebugAndroidTestGlobalSynthetics UP-TO-DATE
-> Task :app:processDebugAndroidTestJavaRes UP-TO-DATE
-> Task :app:mergeDebugAndroidTestJavaResource UP-TO-DATE
-> Task :app:checkDebugAndroidTestDuplicateClasses UP-TO-DATE
-> Task :app:mergeExtDexDebugAndroidTest UP-TO-DATE
-> Task :app:mergeLibDexDebugAndroidTest UP-TO-DATE
-> Task :app:mergeProjectDexDebugAndroidTest UP-TO-DATE
-> Task :app:mergeDebugAndroidTestJniLibFolders UP-TO-DATE
-> Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
-> Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
-> Task :app:validateSigningDebugAndroidTest UP-TO-DATE
-> Task :app:writeDebugAndroidTestSigningConfigVersions UP-TO-DATE
-> Task :app:packageDebugAndroidTest UP-TO-DATE
-> Task :app:createDebugAndroidTestApkListingFileRedirect UP-TO-DATE
-[EmulatorConsole]: Failed to start Emulator console for 5554
-
-> Task :app:connectedDebugAndroidTest
 Starting 1 tests on emulator-5554 - 15
-
-emulator-5554 - 15 Tests 0/1 completed. (0 skipped) (0 failed)
 --- capture-capturesGeneratorSheetAndContextMenu.log
-> Task :app:dexBuilderDebugAndroidTest UP-TO-DATE
-> Task :app:mergeDebugAndroidTestGlobalSynthetics UP-TO-DATE
-> Task :app:processDebugAndroidTestJavaRes UP-TO-DATE
-> Task :app:mergeDebugAndroidTestJavaResource UP-TO-DATE
-> Task :app:checkDebugAndroidTestDuplicateClasses UP-TO-DATE
-> Task :app:mergeExtDexDebugAndroidTest UP-TO-DATE
-> Task :app:mergeLibDexDebugAndroidTest UP-TO-DATE
-> Task :app:mergeProjectDexDebugAndroidTest UP-TO-DATE
-> Task :app:mergeDebugAndroidTestJniLibFolders UP-TO-DATE
-> Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
-> Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
-> Task :app:validateSigningDebugAndroidTest UP-TO-DATE
-> Task :app:writeDebugAndroidTestSigningConfigVersions UP-TO-DATE
-> Task :app:packageDebugAndroidTest UP-TO-DATE
-> Task :app:createDebugAndroidTestApkListingFileRedirect UP-TO-DATE
-[EmulatorConsole]: Failed to start Emulator console for 5554
-
-> Task :app:connectedDebugAndroidTest
 Starting 1 tests on emulator-5554 - 15
-
-emulator-5554 - 15 Tests 0/1 completed. (0 skipped) (0 failed)
-Finished 1 tests on emulator-5554 - 15
-
-BUILD SUCCESSFUL in 2m 25s
-68 actionable tasks: 1 executed, 67 up-to-date
 --- capture-capturesLockScreenInEveryTheme.log
-	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.call(EventFiringTaskExecuter.java:55)
-	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.call(EventFiringTaskExecuter.java:52)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:209)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:204)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:166)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
-	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter.execute(EventFiringTaskExecuter.java:52)
-	at org.gradle.execution.plan.LocalTaskNodeExecutor.execute(LocalTaskNodeExecutor.java:42)
-	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$InvokeNodeExecutorsAction.execute(DefaultTaskExecutionGraph.java:331)
-	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$InvokeNodeExecutorsAction.execute(DefaultTaskExecutionGraph.java:318)
-	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.lambda$execute$0(DefaultTaskExecutionGraph.java:314)
-	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
-	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:314)
-	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:303)
-	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:459)
-	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:376)
-	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
-	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
-
-
-BUILD FAILED in 1m 55s
-68 actionable tasks: 1 executed, 67 up-to-date
+Starting 1 tests on emulator-5554 - 15
+Finished 1 tests on emulator-5554 - 15
+BUILD SUCCESSFUL in 3m 6s
 --- capture-capturesOnboardingInEveryTheme.log
-> Task :app:mergeDebugJavaResource
-> Task :app:packageDebug
-> Task :app:createDebugApkListingFileRedirect
-
-> Task :app:compileDebugAndroidTestKotlin
-w: file:///home/runner/work/Vault-Evo/Vault-Evo/app/src/androidTest/kotlin/in/evorez/vault/app/VaultFlowDeviceTest.kt:92:34 'field protectionLevel: Int' is deprecated. Deprecated in Java.
-
-> Task :app:compileDebugAndroidTestJavaWithJavac
-> Task :app:dexBuilderDebugAndroidTest
-> Task :app:mergeDebugAndroidTestGlobalSynthetics FROM-CACHE
-> Task :app:processDebugAndroidTestJavaRes
-> Task :app:mergeProjectDexDebugAndroidTest
-> Task :app:mergeDebugAndroidTestJavaResource
-> Task :app:packageDebugAndroidTest
-> Task :app:createDebugAndroidTestApkListingFileRedirect
-[EmulatorConsole]: Failed to start Emulator console for 5554
-
-> Task :app:connectedDebugAndroidTest
 Starting 1 tests on emulator-5554 - 15
-
-emulator-5554 - 15 Tests 0/1 completed. (0 skipped) (0 failed)
 Finished 1 tests on emulator-5554 - 15
-
-BUILD SUCCESSFUL in 3m 52s
-68 actionable tasks: 63 executed, 5 from cache
+BUILD SUCCESSFUL in 2m 48s
 --- capture-capturesTheThreeOpticalTiers.log
-> Task :app:dexBuilderDebugAndroidTest UP-TO-DATE
-> Task :app:mergeDebugAndroidTestGlobalSynthetics UP-TO-DATE
-> Task :app:processDebugAndroidTestJavaRes UP-TO-DATE
-> Task :app:mergeDebugAndroidTestJavaResource UP-TO-DATE
-> Task :app:checkDebugAndroidTestDuplicateClasses UP-TO-DATE
-> Task :app:mergeExtDexDebugAndroidTest UP-TO-DATE
-> Task :app:mergeLibDexDebugAndroidTest UP-TO-DATE
-> Task :app:mergeProjectDexDebugAndroidTest UP-TO-DATE
-> Task :app:mergeDebugAndroidTestJniLibFolders UP-TO-DATE
-> Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
-> Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
-> Task :app:validateSigningDebugAndroidTest UP-TO-DATE
-> Task :app:writeDebugAndroidTestSigningConfigVersions UP-TO-DATE
-> Task :app:packageDebugAndroidTest UP-TO-DATE
-> Task :app:createDebugAndroidTestApkListingFileRedirect UP-TO-DATE
-[EmulatorConsole]: Failed to start Emulator console for 5554
-
-> Task :app:connectedDebugAndroidTest
 Starting 1 tests on emulator-5554 - 15
-
-emulator-5554 - 15 Tests 0/1 completed. (0 skipped) (0 failed)
 Finished 1 tests on emulator-5554 - 15
-
-BUILD SUCCESSFUL in 7m 45s
-68 actionable tasks: 1 executed, 67 up-to-date
+BUILD SUCCESSFUL in 1m 10s
 --- capture-perf.log
-> Task :app:generateDebugAndroidTestAssets UP-TO-DATE
-> Task :app:mergeDebugAndroidTestAssets UP-TO-DATE
-> Task :app:compressDebugAndroidTestAssets UP-TO-DATE
-> Task :app:desugarDebugAndroidTestFileDependencies UP-TO-DATE
-> Task :app:dexBuilderDebugAndroidTest UP-TO-DATE
-> Task :app:mergeDebugAndroidTestGlobalSynthetics UP-TO-DATE
-> Task :app:processDebugAndroidTestJavaRes UP-TO-DATE
-> Task :app:mergeDebugAndroidTestJavaResource UP-TO-DATE
-> Task :app:checkDebugAndroidTestDuplicateClasses UP-TO-DATE
-> Task :app:mergeExtDexDebugAndroidTest UP-TO-DATE
-> Task :app:mergeLibDexDebugAndroidTest UP-TO-DATE
-> Task :app:mergeProjectDexDebugAndroidTest UP-TO-DATE
-> Task :app:mergeDebugAndroidTestJniLibFolders UP-TO-DATE
-> Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
-> Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
-> Task :app:validateSigningDebugAndroidTest UP-TO-DATE
-> Task :app:writeDebugAndroidTestSigningConfigVersions UP-TO-DATE
-> Task :app:packageDebugAndroidTest UP-TO-DATE
-> Task :app:createDebugAndroidTestApkListingFileRedirect UP-TO-DATE
-[EmulatorConsole]: Failed to start Emulator console for 5554
-
-> Task :app:connectedDebugAndroidTest
 Starting 1 tests on emulator-5554 - 15
-
-emulator-5554 - 15 Tests 0/1 completed. (0 skipped) (0 failed)
 --- recording-run.log
-> Task :app:generateDebugAndroidTestAssets UP-TO-DATE
-> Task :app:mergeDebugAndroidTestAssets UP-TO-DATE
-> Task :app:compressDebugAndroidTestAssets UP-TO-DATE
-> Task :app:desugarDebugAndroidTestFileDependencies UP-TO-DATE
-> Task :app:dexBuilderDebugAndroidTest UP-TO-DATE
-> Task :app:mergeDebugAndroidTestGlobalSynthetics UP-TO-DATE
-> Task :app:processDebugAndroidTestJavaRes UP-TO-DATE
-> Task :app:mergeDebugAndroidTestJavaResource UP-TO-DATE
-> Task :app:checkDebugAndroidTestDuplicateClasses UP-TO-DATE
-> Task :app:mergeExtDexDebugAndroidTest UP-TO-DATE
-> Task :app:mergeLibDexDebugAndroidTest UP-TO-DATE
-> Task :app:mergeProjectDexDebugAndroidTest UP-TO-DATE
-> Task :app:mergeDebugAndroidTestJniLibFolders UP-TO-DATE
-> Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
-> Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
-> Task :app:validateSigningDebugAndroidTest UP-TO-DATE
-> Task :app:writeDebugAndroidTestSigningConfigVersions UP-TO-DATE
-> Task :app:packageDebugAndroidTest UP-TO-DATE
-> Task :app:createDebugAndroidTestApkListingFileRedirect UP-TO-DATE
-[EmulatorConsole]: Failed to start Emulator console for 5554
-
-> Task :app:connectedDebugAndroidTest
 Starting 1 tests on emulator-5554 - 15
-
-emulator-5554 - 15 Tests 0/1 completed. (0 skipped) (0 failed)
-
-== suite results ==
---- nimbus-artifacts/reports/capturesGeneratorSheetAndContextMenu/connected/debug/TEST-emulator-5554
-
---- -
-
---- 15-_app-.xml
-
---- nimbus-artifacts/reports/capturesLockScreenInEveryTheme/connected/debug/TEST-emulator-5554
-
---- -
-
---- 15-_app-.xml
-
---- nimbus-artifacts/reports/capturesOnboardingInEveryTheme/connected/debug/TEST-emulator-5554
-
---- -
-
---- 15-_app-.xml
-
---- nimbus-artifacts/reports/capturesTheThreeOpticalTiers/connected/debug/TEST-emulator-5554
-
---- -
-
---- 15-_app-.xml
-
 
 == artifacts ==
-total 1392
-drwxr-xr-x  3 runner runner   4096 Jan  1 20:42 .
-drwxr-xr-x 12 runner runner   4096 Jan  1 20:36 ..
--rw-r--r--  1 runner runner 170535 Jan  1 20:42 01-onboarding-amoled.png
--rw-r--r--  1 runner runner 186209 Jan  1 20:42 01-onboarding-dark.png
--rw-r--r--  1 runner runner 131507 Jan  1 20:42 01-onboarding-light.png
--rw-r--r--  1 runner runner  57525 Jan  1 20:42 04-generator-sheet-dark.png
--rw-r--r--  1 runner runner 102176 Jan  1 20:42 05-context-menu-dark.png
--rw-r--r--  1 runner runner 163395 Jan  1 20:42 06-home-tier-balanced.png
--rw-r--r--  1 runner runner 202498 Jan  1 20:42 06-home-tier-full.png
--rw-r--r--  1 runner runner 119958 Jan  1 20:42 06-home-tier-lite.png
--rw-r--r--  1 runner runner      0 Jan  1 19:50 nimbus-capture-status.txt
--rw-r--r--  1 runner runner 260150 Jan  1 20:42 nimbus-interaction.mp4
-drwxr-xr-x  9 runner runner   4096 Jan  1 20:36 reports
+total 4020
+drwxr-xr-x  3 runner runner   4096 Jan  1 22:24 .
+drwxr-xr-x 12 runner runner   4096 Jan  1 22:18 ..
+-rw-r--r--  1 runner runner 169722 Jan  1 22:24 01-onboarding-amoled.png
+-rw-r--r--  1 runner runner 187713 Jan  1 22:24 01-onboarding-dark.png
+-rw-r--r--  1 runner runner 137387 Jan  1 22:24 01-onboarding-light.png
+-rw-r--r--  1 runner runner 128913 Jan  1 22:24 02-lock-amoled.png
+-rw-r--r--  1 runner runner 149716 Jan  1 22:24 02-lock-dark.png
+-rw-r--r--  1 runner runner 144267 Jan  1 22:24 02-lock-light.png
+-rw-r--r--  1 runner runner 178138 Jan  1 22:24 03-home-amoled.png
+-rw-r--r--  1 runner runner 130294 Jan  1 22:24 03-home-dark-bottom.png
+-rw-r--r--  1 runner runner 199319 Jan  1 22:24 03-home-dark.png
+-rw-r--r--  1 runner runner 152414 Jan  1 22:24 03-home-light.png
+-rw-r--r--  1 runner runner 155879 Jan  1 22:24 03-notes-amoled.png
+-rw-r--r--  1 runner runner 160737 Jan  1 22:24 03-notes-dark.png
+-rw-r--r--  1 runner runner 148549 Jan  1 22:24 03-notes-light.png
+-rw-r--r--  1 runner runner 138734 Jan  1 22:24 03-security-dark-bottom.png
+-rw-r--r--  1 runner runner 192186 Jan  1 22:24 03-security-dark.png
+-rw-r--r--  1 runner runner 133008 Jan  1 22:24 03-settings-dark-bottom.png
+-rw-r--r--  1 runner runner 178237 Jan  1 22:24 03-settings-dark.png
+-rw-r--r--  1 runner runner 156760 Jan  1 22:24 03-vault-amoled.png
+-rw-r--r--  1 runner runner 135844 Jan  1 22:24 03-vault-dark-bottom.png
+-rw-r--r--  1 runner runner 193070 Jan  1 22:24 03-vault-dark.png
+-rw-r--r--  1 runner runner 149288 Jan  1 22:24 03-vault-light.png
+-rw-r--r--  1 runner runner 164001 Jan  1 22:24 06-home-tier-balanced.png
+-rw-r--r--  1 runner runner 196572 Jan  1 22:24 06-home-tier-full.png
+-rw-r--r--  1 runner runner 119958 Jan  1 22:24 06-home-tier-lite.png
+-rw-r--r--  1 runner runner      0 Jan  1 21:31 nimbus-capture-status.txt
+-rw-r--r--  1 runner runner 248814 Jan  1 22:24 nimbus-interaction.mp4
+drwxr-xr-x  9 runner runner   4096 Jan  1 22:18 reports
