@@ -24,7 +24,7 @@ fun VaultApp.backupNow(): Unit {
     val passField = field("Backup passphrase (may be the vault passphrase)", password = true)
     val scroll = ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
         addView(column())
     }
     root?.let { frame ->
@@ -100,7 +100,7 @@ fun VaultApp.showBackupDoctor(frame: FrameLayout) {
     val vault = vault ?: return
     val scroll = ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
         addView(column())
     }
     frame.addView(scroll)
@@ -190,7 +190,7 @@ fun VaultApp.showImport(frame: FrameLayout) {
     val app = this
     val scroll = ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
         addView(column())
     }
     frame.addView(scroll)
@@ -238,7 +238,7 @@ fun VaultApp.showImportPreview(frame: FrameLayout) {
     }
     val scroll = ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
         addView(column())
     }
     frame.addView(scroll)

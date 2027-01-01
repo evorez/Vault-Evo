@@ -17,6 +17,7 @@ import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import `in`.evorez.vault.app.ui.Nimbus
 import `in`.evorez.vault.app.ui.Text
@@ -948,3 +949,59 @@ class NimbusRing(context: Context, private val strokeDp: Float = 7f) : View(cont
         }
     }
 }
+
+
+// -------------------------------------------------------------- builder DSL
+
+/**
+ * A NIMBUS screen body: the same padding/rhythm as [VaultApp.column], used by
+ * screens that predate the design layer so they pick up the NIMBUS material
+ * without a rewrite.
+ */
+fun nimbusColumn(context: Context): LinearLayout = LinearLayout(context).apply {
+    orientation = LinearLayout.VERTICAL
+    setPadding(Ui.dp(context, 20f), Ui.dp(context, SafeArea.top + 16f), Ui.dp(context, 20f), Ui.dp(context, 32f))
+}
+
+fun nimbusScroll(context: Context, build: () -> View): ScrollView = ScrollView(context).apply {
+    isFillViewport = true
+    isVerticalScrollBarEnabled = false
+    setBackgroundColor(0x00000000)
+    addView(build(), android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
+}
+
+/** Vertical spacer in the NIMBUS rhythm. */
+fun nimbusGap(context: Context, dp: Float = 10f): View =
+    View(context).apply { layoutParams = LinearLayout.LayoutParams(1, Ui.dp(context, dp)) }
+
+/** An icon-led list row used for interchangeable actions inside cards. */
+fun nimbusActionRow(context: Context, icon: Icon, label: String, tint: Int? = null, onClick: () -> Unit): LinearLayout {
+    val row = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        background = Material.glass(context, Nimbus.R_CONTROL)
+        setPadding(Ui.dp(context, 14f), Ui.dp(context, 13f), Ui.dp(context, 14f), Ui.dp(context, 13f))
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Ui.dp(context, 8f) }
+        press()
+        setOnClickListener { onClick() }
+    }
+    row.addView(IconView(context).apply {
+        this.icon = icon
+        this.tint = tint ?: Ui.Colors.accent
+        weightDp = 2f
+    }, LinearLayout.LayoutParams(Ui.dp(context, 19f), Ui.dp(context, 19f)))
+    row.addView(Text.title(context, label, 14.5f).apply {
+        typeface = Ui.typeface(550)
+        layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = Ui.dp(context, 12f) }
+    })
+    row.addView(IconView(context).apply {
+        this.icon = Icon.CHEVRON_RIGHT
+        this.tint = Ui.Colors.textTertiary
+        weightDp = 1.8f
+    }, LinearLayout.LayoutParams(Ui.dp(context, 15f), Ui.dp(context, 15f)))
+    return row
+}
+
+/** A back/close glyph for a screen header, keeping the exact label a caller names. */
+fun nimbusBackButton(context: Context, label: String = "Back", onClick: () -> Unit): TextView =
+    nimbusSecondaryButton(context, label, compact = true, onClick = onClick)

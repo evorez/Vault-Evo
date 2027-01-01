@@ -19,7 +19,7 @@ import `in`.evorez.vault.core.crypto.KeyFile
 fun VaultApp.showRekey(frame: FrameLayout) {
     val app = this
     val vault = vault ?: return
-    val scroll = ScrollView(this).also { it.isFillViewport = true; it.setBackgroundColor(Ui.Colors.background) }
+    val scroll = ScrollView(this).also { it.isFillViewport = true; it.setBackgroundColor(0x00000000) }
     frame.addView(scroll)
     val col = column()
     scroll.addView(col)

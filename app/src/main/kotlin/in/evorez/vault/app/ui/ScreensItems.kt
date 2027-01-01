@@ -22,6 +22,17 @@ import `in`.evorez.vault.core.model.Vault
 import `in`.evorez.vault.core.model.VaultItem
 import `in`.evorez.vault.core.model.now
 import `in`.evorez.vault.core.session.ClipboardGuard
+import `in`.evorez.vault.app.ui.design.Icon
+import `in`.evorez.vault.app.ui.design.IconView
+import `in`.evorez.vault.app.ui.design.Material
+import `in`.evorez.vault.app.ui.design.NimbusChip
+import `in`.evorez.vault.app.ui.design.SecureInput
+import `in`.evorez.vault.app.ui.design.nimbusCard
+import `in`.evorez.vault.app.ui.design.nimbusIconButton
+import `in`.evorez.vault.app.ui.design.nimbusPrimaryButton
+import `in`.evorez.vault.app.ui.design.nimbusSecondaryButton
+import `in`.evorez.vault.app.ui.design.nimbusSwitchRow
+import `in`.evorez.vault.app.ui.design.safeAreaSpacer
 
 /** Clipboard guard shared by every "copy" action in the app. */
 val clipboardGuard = ClipboardGuard()
@@ -51,36 +62,58 @@ fun VaultApp.showNewItemPicker(frame: FrameLayout) {
     val app = this
     val scroll = android.widget.ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
         addView(column())
     }
     frame.addView(scroll)
     val col = scroll.getChildAt(0) as LinearLayout
-    col.addView(Text.title(this, "New item", 24f))
+    col.addView(safeAreaSpacer(8f))
+    val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    head.addView(Text.title(this, "New item", 24f).also { it.layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+    head.addView(nimbusIconButton(this, Icon.CLOSE, sizeDp = 38f) { goHome() })
+    col.addView(head)
     col.addView(spacer(4f))
     col.addView(Text.body(this, "Everything you add here is encrypted inside the vault.", 13f, Ui.Colors.textTertiary))
     col.addView(spacer(18f))
-    for ((title, sub, action) in listOf(
-        Triple("Login", "Username, password, URL, TOTP and notes", { render { showItemEditor(it, "new:login") } }),
-        Triple("Note", "Encrypted note with kinds and version history", { render { showNoteEditor(it, null) } }),
-        Triple("Authenticator", "TOTP, HOTP or Steam code", { render { showItemEditor(it, "new:totp") } }),
-        Triple("Developer project", "Secrets, signing profiles, recovery instructions", { render { showItemEditor(it, "new:dev") } }),
-        Triple("File", "Attach an encrypted file", { render { showItemEditor(it, "new:file") } })
+    for ((icon, title, sub, action) in listOf(
+        Quad(Icon.KEY, "Login", "Username, password, URL, TOTP and notes", { render { showItemEditor(it, "new:login") } }),
+        Quad(Icon.NOTE, "Note", "Encrypted note with kinds and version history", { render { showNoteEditor(it, null) } }),
+        Quad(Icon.AUTHENTICATOR, "Authenticator", "TOTP, HOTP or Steam code", { render { showItemEditor(it, "new:totp") } }),
+        Quad(Icon.TERMINAL, "Developer project", "Secrets, signing profiles, recovery instructions", { render { showItemEditor(it, "new:dev") } }),
+        Quad(Icon.FILE, "File", "Attach an encrypted file", { render { showItemEditor(it, "new:file") } })
     )) {
         col.addView(card(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(Text.title(app, title, 16f))
-            addView(spacer(4f))
-            addView(Text.body(app, sub, 12.5f))
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            val plate = FrameLayout(app).apply {
+                background = Material.plate(app, Ui.Colors.accentMuted, 42f, 13f)
+                layoutParams = LinearLayout.LayoutParams(Ui.dp(app, 42f), Ui.dp(app, 42f))
+            }
+            plate.addView(IconView(app).apply {
+                this.icon = icon; tint = Ui.Colors.accent; weightDp = 2f
+            }, FrameLayout.LayoutParams(Ui.dp(app, 20f), Ui.dp(app, 20f), Gravity.CENTER))
+            addView(plate)
+            val textCol = LinearLayout(app).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = Ui.dp(app, 14f) }
+            }
+            textCol.addView(Text.title(app, title, 16f))
+            textCol.addView(spacer(2f))
+            textCol.addView(Text.body(app, sub, 12.5f))
+            addView(textCol)
+            addView(IconView(app).apply {
+                this.icon = Icon.CHEVRON_RIGHT; tint = Ui.Colors.textTertiary; weightDp = 1.8f
+            }, LinearLayout.LayoutParams(Ui.dp(app, 16f), Ui.dp(app, 16f)))
         }).also {
-            it.press()
             it.setOnClickListener { action() }
         })
         col.addView(spacer(10f))
     }
-    col.addView(spacer(10f))
-    col.addView(secondaryButton("Cancel") { goHome() }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
+    col.addView(spacer(6f))
+    col.addView(nimbusSecondaryButton(this, "Cancel") { goHome() }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
 }
+
+private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 
 /** Generic item editor; handles creation ("new:type") and editing by id. */
 fun VaultApp.showItemEditor(frame: FrameLayout, itemId: String) {
@@ -100,15 +133,24 @@ fun VaultApp.showItemEditor(frame: FrameLayout, itemId: String) {
 
     val scroll = android.widget.ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
         addView(column())
     }
     frame.addView(scroll)
     val col = scroll.getChildAt(0) as LinearLayout
 
-    col.addView(Text.label(this, if (creating) "New" else "Edit"))
-    col.addView(spacer(6f))
-    col.addView(Text.title(this, when (type) { "login" -> "Login"; "totp" -> "Authenticator entry"; "dev" -> "Developer project"; "file" -> "File"; else -> "Note" }, 22f))
+    col.addView(safeAreaSpacer(8f))
+    val editorHead = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    val editorHeadCol = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+    }
+    editorHeadCol.addView(Text.label(this, if (creating) "New" else "Edit"))
+    editorHeadCol.addView(spacer(4f))
+    editorHeadCol.addView(Text.title(this, when (type) { "login" -> "Login"; "totp" -> "Authenticator entry"; "dev" -> "Developer project"; "file" -> "File"; else -> "Note" }, 22f))
+    editorHead.addView(editorHeadCol)
+    editorHead.addView(nimbusIconButton(this, Icon.CLOSE, sizeDp = 38f) { goHome() })
+    col.addView(editorHead)
     col.addView(spacer(16f))
 
     val titleField = field("Title", existing?.title ?: "")
@@ -119,17 +161,22 @@ fun VaultApp.showItemEditor(frame: FrameLayout, itemId: String) {
             val login = existing as? LoginItem
             val userField = field("Username", login?.username ?: "")
             val emailField = field("Email", login?.email ?: "")
-            val passField = field("Password", login?.password ?: "")
+            val secure = SecureInput(this, "Password", login?.password ?: "")
+            val passField = secure.field
             val urlField = field("Website URL", login?.urls?.firstOrNull() ?: "")
             val totpField = field("Authenticator secret (base32, optional)", login?.totpSecret ?: "")
             val notesField = field("Notes", login?.notes ?: "", multiline = true)
             col.addView(userField); col.addView(spacer(10f))
             col.addView(emailField); col.addView(spacer(10f))
-            col.addView(passField); col.addView(spacer(6f))
+            col.addView(secure, LinearLayout.LayoutParams(-1, -2)); col.addView(spacer(6f))
             col.addView(secondaryButton("Generate strong password") {
                 val generated = `in`.evorez.vault.core.gen.PasswordGenerator.strongPassword(20)
                 passField.setText(generated)
                 toast("Generated 20-character password")
+            }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
+            col.addView(spacer(6f))
+            col.addView(secondaryButton("Open generator") {
+                showGeneratorSheet { chosen -> passField.setText(chosen) }
             }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
             col.addView(spacer(10f))
             col.addView(urlField); col.addView(spacer(10f))
@@ -254,27 +301,29 @@ fun VaultApp.showItemEditor(frame: FrameLayout, itemId: String) {
     // Additional actions for existing items
     if (!creating && existing != null) {
         col.addView(spacer(12f))
+        fun actionRow(icon: Icon, label: String, tint: Int = Ui.Colors.textPrimary, onClick: () -> Unit) {
+            col.addView(nimbusSecondaryButton(this, label, tint = tint) { onClick() }.also {
+                it.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Ui.dp(app, 8f) }
+            })
+        }
         if (existing is LoginItem) {
-            val reveal = secondaryButton("Copy password") {
+            actionRow(Icon.COPY, "Copy password") {
                 if (existing.password.isEmpty()) toast("No password stored") else copySecret(existing.title, existing.password)
             }
-            col.addView(reveal.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
-            col.addView(spacer(8f))
         }
         val favLabel = if (existing.favorite) "Remove from favourites" else "Add to favourites"
-        col.addView(secondaryButton(favLabel) {
+        actionRow(if (existing.favorite) Icon.STAR else Icon.STAR_FILLED, favLabel) {
             edit { v -> v.copy(items = v.items.map { if (it.id == existing.id) toggleFavorite(it) else it }) }
             rerender()
-        }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
-        col.addView(spacer(8f))
-        col.addView(secondaryButton("Delete") {
+        }
+        actionRow(Icon.TRASH, "Delete", tint = Ui.Colors.danger) {
             edit { v -> v.copy(items = v.items.filter { it.id != existing.id }) }
             record(AuditLog.Event.ITEM_DELETED, existing.title)
             goHome(1)
-        }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
+        }
     }
     col.addView(spacer(10f))
-    col.addView(secondaryButton("Cancel") { goHome() }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
+    col.addView(nimbusSecondaryButton(this, "Cancel") { goHome() }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
     col.addView(spacer(24f))
 }
 
@@ -322,15 +371,24 @@ fun VaultApp.showNoteEditor(frame: FrameLayout, noteId: String?) {
 
     val scroll = android.widget.ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
         addView(column())
     }
     frame.addView(scroll)
     val col = scroll.getChildAt(0) as LinearLayout
 
-    col.addView(Text.label(this, if (existing == null) "New note" else "Edit note"))
-    col.addView(spacer(6f))
-    col.addView(Text.title(this, if (existing == null) "Write" else "Note", 22f))
+    col.addView(safeAreaSpacer(8f))
+    val noteHead = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    val noteHeadCol = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+    }
+    noteHeadCol.addView(Text.label(this, if (existing == null) "New note" else "Edit note"))
+    noteHeadCol.addView(spacer(4f))
+    noteHeadCol.addView(Text.title(this, if (existing == null) "Write" else "Note", 22f))
+    noteHead.addView(noteHeadCol)
+    noteHead.addView(nimbusIconButton(this, Icon.CLOSE, sizeDp = 38f) { goHome() })
+    col.addView(noteHead)
     col.addView(spacer(14f))
 
     val titleField = field("Title", existing?.title ?: "")
@@ -357,16 +415,18 @@ fun VaultApp.showNoteEditor(frame: FrameLayout, noteId: String?) {
     col.addView(spacer(12f))
 
     // Formatting helpers append markdown syntax around the current text.
-    val formatRow = row()
+    val formatRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
     fun formatButton(label: String, prefix: String, suffix: String) {
-        val b = secondaryButton(label) {
+        val b = NimbusChip(app, label.trim(), false)
+        b.text = label
+        b.setOnClickListener {
             val current = contentField.text.toString()
             contentField.setText(prefix + current + suffix)
             contentField.setSelection(contentField.text.length)
         }
-        b.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-        formatRow.addView(b)
-        formatRow.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(Ui.dp(app, 6f), 1) })
+        formatRow.addView(b, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            if (formatRow.childCount > 0) marginStart = Ui.dp(app, 6f)
+        })
     }
     formatButton("B", "**", "**")
     formatButton("I", "_", "_")
@@ -375,12 +435,19 @@ fun VaultApp.showNoteEditor(frame: FrameLayout, noteId: String?) {
     col.addView(formatRow)
     col.addView(spacer(14f))
 
-    val pinnedBox = android.widget.CheckBox(this).apply {
+    val pinSwitch = `in`.evorez.vault.app.ui.design.NimbusSwitch(this).apply {
         text = "Pin this note"
-        setTextColor(Ui.Colors.textPrimary)
         isChecked = existing?.pinned ?: false
     }
-    col.addView(pinnedBox)
+    col.addView(card(LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        addView(Text.title(app, "Pin this note", 14.5f).apply {
+            typeface = Ui.typeface(560)
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        })
+        addView(pinSwitch)
+    }))
     col.addView(spacer(12f))
 
     col.addView(primaryButton("Save note") {
@@ -395,7 +462,7 @@ fun VaultApp.showNoteEditor(frame: FrameLayout, noteId: String?) {
             title = titleField.text.toString().ifEmpty { "Untitled note" },
             kind = kind,
             content = contentField.text.toString(),
-            pinned = pinnedBox.isChecked,
+            pinned = pinSwitch.isChecked,
             versionHistory = history,
             modifiedAt = now
         )
@@ -421,7 +488,7 @@ fun VaultApp.showNoteEditor(frame: FrameLayout, noteId: String?) {
         col.addView(spacer(8f))
     }
 
-    col.addView(secondaryButton("Cancel") { goHome() }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
+    col.addView(nimbusSecondaryButton(this, "Cancel") { goHome() }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
     col.addView(spacer(24f))
 }
 
@@ -434,7 +501,7 @@ fun VaultApp.showBulkActions(frame: FrameLayout) {
     val vault = vault ?: return
     val scroll = android.widget.ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
         addView(column())
     }
     frame.addView(scroll)
@@ -508,7 +575,7 @@ fun VaultApp.showDevProject(frame: FrameLayout, itemId: String) {
     }
     val scroll = android.widget.ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
         addView(column())
     }
     frame.addView(scroll)
@@ -582,7 +649,7 @@ const val REQUEST_PICK_KEYSTORE_PASSWORD = 4402
 fun VaultApp.showKeystorePasswordPrompt(frame: FrameLayout) {
     val scroll = android.widget.ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
         addView(column())
     }
     frame.addView(scroll)

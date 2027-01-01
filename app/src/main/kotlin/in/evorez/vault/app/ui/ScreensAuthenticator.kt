@@ -2,6 +2,7 @@ package `in`.evorez.vault.app.ui
 
 import android.app.Activity
 import android.content.Intent
+import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -14,6 +15,16 @@ import `in`.evorez.vault.core.model.TotpItem
 import `in`.evorez.vault.core.model.Vault
 import `in`.evorez.vault.core.otp.AuthenticatorOps
 import `in`.evorez.vault.core.qr.QrCode
+import `in`.evorez.vault.app.ui.design.Icon
+import `in`.evorez.vault.app.ui.design.IconView
+import `in`.evorez.vault.app.ui.design.Material
+import `in`.evorez.vault.app.ui.design.Motion
+import `in`.evorez.vault.app.ui.design.NimbusCard
+import `in`.evorez.vault.app.ui.design.NimbusRing
+import `in`.evorez.vault.app.ui.design.PressFeedback
+import `in`.evorez.vault.app.ui.design.NimbusSegmented
+import `in`.evorez.vault.app.ui.design.nimbusSecondaryButton
+import `in`.evorez.vault.app.ui.design.safeAreaSpacer
 
 /**
  * The authenticator tab.
@@ -28,16 +39,17 @@ fun VaultApp.showAuthenticator(frame: FrameLayout) {
     val app = this
     val scroll = android.widget.ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
         addView(column())
     }
     frame.addView(scroll)
     val col = scroll.getChildAt(0) as LinearLayout
     val vault = vault ?: return
 
+    col.addView(safeAreaSpacer(8f))
     col.addView(Text.label(this, "Authenticator"))
     col.addView(spacer(6f))
-    col.addView(Text.title(this, "One-time codes", 22f))
+    col.addView(Text.title(this, "One-time codes", 24f))
     col.addView(spacer(4f))
     col.addView(Text.body(this, "Computed on-device with HMAC; nothing is sent anywhere.", 12.5f, Ui.Colors.textTertiary))
     col.addView(spacer(14f))
@@ -47,16 +59,16 @@ fun VaultApp.showAuthenticator(frame: FrameLayout) {
         render { showQrScan(it, "Point the camera at the authenticator QR code") }
     }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
     col.addView(spacer(8f))
+    col.addView(secondaryButton("Enter manually") {
+        render { showManualOtpEntry(it) }
+    }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
+    col.addView(spacer(8f))
     col.addView(secondaryButton("Import QR from image") {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "image/*"
         }
         launchExternalPicker(intent, REQUEST_PICK_PHOTO_QR)
-    }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
-    col.addView(spacer(8f))
-    col.addView(secondaryButton("Enter manually") {
-        render { showManualOtpEntry(it) }
     }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
     col.addView(spacer(8f))
     col.addView(secondaryButton("Manage groups") {
@@ -73,33 +85,76 @@ fun VaultApp.showAuthenticator(frame: FrameLayout) {
     if (sections.isEmpty() || sections.all { it.second.isEmpty() }) {
         col.addView(Text.body(this, "No authenticator entries yet.", 13.5f))
     } else {
-        data class OtpRow(val item: TotpItem, val code: TextView, val countdown: TextView)
+        data class OtpRow(val item: TotpItem, val code: TextView, val countdown: TextView, val ring: NimbusRing, val period: TextView)
         val rows = ArrayList<OtpRow>()
 
         fun addRow(item: TotpItem) {
+            val copyGlyph = IconView(this).apply {
+                this.icon = Icon.COPY; tint = Ui.Colors.textSecondary; weightDp = 1.9f
+                layoutParams = LinearLayout.LayoutParams(Ui.dp(app, 18f), Ui.dp(app, 18f))
+            }
             val codeView = TextView(this).apply {
                 text = "------"
-                textSize = 26f
+                textSize = 27f
                 typeface = Ui.mono
                 setTextColor(Ui.Colors.textPrimary)
-                letterSpacing = 0.1f
+                letterSpacing = 0.10f
             }
             val countdownView = TextView(this).apply {
                 text = "--"; textSize = 12f; setTextColor(Ui.Colors.textTertiary)
             }
-            val cardView = card(LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(Text.title(app, item.issuer.ifEmpty { item.title }, 14.5f))
-                addView(spacer(8f))
-                addView(codeView)
-                addView(spacer(6f))
-                addView(countdownView)
-            })
-            cardView.press()
+            val periodView = TextView(this).apply {
+                text = "${item.period} s period"; textSize = 11.5f; setTextColor(Ui.Colors.textTertiary)
+            }
+            val ring = NimbusRing(app, 4f).apply {
+                layoutParams = LinearLayout.LayoutParams(Ui.dp(app, 40f), Ui.dp(app, 40f))
+                color = Ui.Colors.accent
+                fraction = 1f
+            }
+            val cardView = NimbusCard(app, `in`.evorez.vault.app.ui.Nimbus.R_CARD).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(Ui.dp(app, 16f), Ui.dp(app, 14f), Ui.dp(app, 14f), Ui.dp(app, 14f))
+                addView(ring)
+                val textCol = LinearLayout(app).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = Ui.dp(app, 14f) }
+                }
+                textCol.addView(Text.title(app, item.issuer.ifEmpty { item.title }, 14.5f))
+                textCol.addView(spacer(4f))
+                textCol.addView(codeView)
+                textCol.addView(spacer(4f))
+                val meta = LinearLayout(app).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                meta.addView(countdownView)
+                meta.addView(periodView.also {
+                    (it.layoutParams as? LinearLayout.LayoutParams)?.setMargins(Ui.dp(app, 8f), 0, 0, 0)
+                })
+                textCol.addView(meta)
+                addView(textCol)
+            }
+            // Tapping the card opens the entry's actions (QR, group, delete);
+            // the copy glyph is a one-tap shortcut that copies the live code
+            // and pulses in confirmation.
             cardView.setOnClickListener { showOtpActions(item) }
-            col.addView(cardView)
-            col.addView(spacer(10f))
-            rows += OtpRow(item, codeView, countdownView)
+            val glyphWrap = FrameLayout(app).apply {
+                background = Material.glass(app, 999f)
+                setPadding(Ui.dp(app, 10f), Ui.dp(app, 10f), Ui.dp(app, 10f), Ui.dp(app, 10f))
+                isClickable = true
+                addView(copyGlyph)
+                PressFeedback.attach(this, 0.92f)
+                setOnClickListener {
+                    val code = AuthenticatorOps.codeFor(item, System.currentTimeMillis() / 1000L)
+                    if (code != null) {
+                        copySecret(item.title, code)
+                        record(AuditLog.Event.OTP_COPIED, item.title)
+                    }
+                    PressFeedback.pulse(this)
+                    Motion.tick(this)
+                }
+            }
+            cardView.removeView(copyGlyph)
+            cardView.addView(glyphWrap)
+            rows += OtpRow(item, codeView, countdownView, ring, periodView)
         }
 
         for ((group, items) in sections) {
@@ -111,13 +166,28 @@ fun VaultApp.showAuthenticator(frame: FrameLayout) {
         }
 
         fun refreshCodes() {
-            val unixSeconds = System.currentTimeMillis() / 1000L
+            val now = System.currentTimeMillis()
+            val unixSeconds = now / 1000L
             for (row in rows) {
-                row.code.text = AuthenticatorOps.codeFor(row.item, unixSeconds) ?: "------"
-                row.countdown.text = if (row.item.kind == "hotp") {
-                    "HOTP · counter ${row.item.counter}"
+                val fresh = AuthenticatorOps.codeFor(row.item, unixSeconds) ?: "------"
+                if (row.code.text.toString() != fresh) {
+                    // Cross-fade a new code in instead of blinking it.
+                    row.code.text = fresh
+                    if (!Motion.reduceMotion) {
+                        row.code.alpha = 0.35f
+                        row.code.animate().alpha(1f).setDuration(260L).setInterpolator(Motion.easeOut).start()
+                    }
+                }
+                if (row.item.kind == "hotp") {
+                    row.countdown.text = "HOTP · counter ${row.item.counter}"
+                    row.ring.fraction = 1f
                 } else {
-                    "${`in`.evorez.vault.core.auth.Otp.secondsRemaining(row.item.period, System.currentTimeMillis())} s"
+                    val remaining = `in`.evorez.vault.core.auth.Otp.secondsRemaining(row.item.period, now)
+                    row.countdown.text = "$remaining s"
+                    // The ring drains continuously and refills on rollover.
+                    val fraction = remaining / row.item.period.toFloat()
+                    row.ring.fraction = fraction.coerceIn(0f, 1f)
+                    row.ring.color = if (remaining <= 5) Ui.Colors.warning else Ui.Colors.accent
                 }
             }
         }
@@ -139,7 +209,7 @@ fun VaultApp.showManualOtpEntry(frame: FrameLayout) {
     val app = this
     val scroll = android.widget.ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
     }
     frame.addView(scroll)
     val col = column()
@@ -222,7 +292,7 @@ private fun VaultApp.showOtpActions(item: TotpItem) {
     val app = this
     val scroll = android.widget.ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
     }
     val frame = root ?: return
     render {
@@ -297,7 +367,7 @@ fun VaultApp.showOtpQr(frame: FrameLayout, item: TotpItem) {
     val app = this
     val scroll = android.widget.ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
     }
     frame.addView(scroll)
     val col = column()
@@ -327,7 +397,7 @@ fun VaultApp.showOtpQr(frame: FrameLayout, item: TotpItem) {
 fun VaultApp.showGroupPicker(frame: FrameLayout, item: TotpItem) {
     val scroll = android.widget.ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
     }
     frame.addView(scroll)
     val col = column()
@@ -359,7 +429,7 @@ fun VaultApp.showAuthenticatorGroups(frame: FrameLayout) {
     val app = this
     val scroll = android.widget.ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
     }
     frame.addView(scroll)
     val col = column()
@@ -415,7 +485,7 @@ fun VaultApp.showOtpExport(frame: FrameLayout) {
     val app = this
     val scroll = android.widget.ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
     }
     frame.addView(scroll)
     val col = column()

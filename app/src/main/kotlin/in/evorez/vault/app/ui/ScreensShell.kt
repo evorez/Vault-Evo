@@ -192,7 +192,7 @@ fun VaultApp.tabContainer(frame: FrameLayout): ScrollView {
     while (frame.childCount > 1) frame.removeViewAt(frame.childCount - 1)
     return ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
         addView(column())
         layoutParams = FrameLayout.LayoutParams(-1, -1)
         frame.addView(this)

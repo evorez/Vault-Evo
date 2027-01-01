@@ -28,7 +28,7 @@ fun VaultApp.showKdbxImport(frame: FrameLayout) {
     }
     val scroll = android.widget.ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
         addView(column())
     }
     frame.addView(scroll)

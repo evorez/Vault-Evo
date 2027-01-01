@@ -158,7 +158,7 @@ fun VaultApp.showQrScan(frame: FrameLayout, hint: String = "Point the camera at 
     val app = this
     val scroll = android.widget.ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
     }
     frame.addView(scroll)
     val col = column()
@@ -276,7 +276,7 @@ fun VaultApp.showQrConfirm(frame: FrameLayout) {
     }.getOrNull()
     val scroll = android.widget.ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
     }
     frame.addView(scroll)
     val col = column()

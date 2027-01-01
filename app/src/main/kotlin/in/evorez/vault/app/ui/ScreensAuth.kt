@@ -19,6 +19,17 @@ import `in`.evorez.vault.core.crypto.KeyFile
 import `in`.evorez.vault.core.format.VaultCodec
 import `in`.evorez.vault.core.model.Vault
 import `in`.evorez.vault.core.session.SessionManager
+import `in`.evorez.vault.app.ui.design.Icon
+import `in`.evorez.vault.app.ui.design.IconView
+import `in`.evorez.vault.app.ui.design.Material
+import `in`.evorez.vault.app.ui.design.Motion
+import `in`.evorez.vault.app.ui.design.NimbusCard
+import `in`.evorez.vault.app.ui.design.NimbusRing
+import `in`.evorez.vault.app.ui.design.SecureInput
+import `in`.evorez.vault.app.ui.design.nimbusCard
+import `in`.evorez.vault.app.ui.design.nimbusPrimaryButton
+import `in`.evorez.vault.app.ui.design.nimbusSecondaryButton
+import `in`.evorez.vault.app.ui.design.safeAreaSpacer
 
 /**
  * Onboarding and lock screens.
@@ -29,41 +40,76 @@ import `in`.evorez.vault.core.session.SessionManager
  */
 fun VaultApp.showOnboarding(frame: FrameLayout) {
     val app = this
-    val scroll = ScrollView(this).also { it.isFillViewport = true; it.setBackgroundColor(Ui.Colors.background) }
+    val scroll = ScrollView(this).also { it.isFillViewport = true; it.isVerticalScrollBarEnabled = false; it.setBackgroundColor(0x00000000) }
     frame.addView(scroll)
     val col = column()
     scroll.addView(col)
+
+    col.addView(safeAreaSpacer(28f))
+    // Brand mark: a concentric glass orb with the accent glow inside it.
+    val mark = FrameLayout(this).apply {
+        background = Material.plate(app, Ui.Colors.accentMuted, 64f, 32f)
+        layoutParams = LinearLayout.LayoutParams(Ui.dp(app, 64f), Ui.dp(app, 64f))
+    }
+    mark.addView(IconView(this).apply {
+        icon = Icon.SHIELD; tint = Ui.Colors.accent; weightDp = 1.9f
+    }, FrameLayout.LayoutParams(Ui.dp(app, 30f), Ui.dp(app, 30f), Gravity.CENTER))
+    col.addView(mark)
+    col.addView(spacer(18f))
     col.addView(TextView(this).apply {
         text = "EVOREZ"
         textSize = 12f
-        letterSpacing = 0.3f
+        letterSpacing = 0.32f
         setTextColor(Ui.Colors.accent)
         typeface = Ui.typeface(Typeface.BOLD)
     })
     col.addView(spacer(10f))
-    col.addView(Text.title(this, "Your vault.\nNobody else's.", 30f))
-    col.addView(spacer(8f))
+    col.addView(Text.display(this, "Your vault.\nNobody else's.", 34f))
+    col.addView(spacer(10f))
     col.addView(Text.body(this, "Offline, encrypted, and entirely yours. No account, no cloud, no telemetry.", 15f))
-    col.addView(spacer(26f))
+    col.addView(spacer(28f))
 
-    // --- feature cards
-    for ((title, sub) in listOf(
-        "Passwords & passkeys" to "Logins, TOTP, password health and a real backup doctor.",
-        "Encrypted notes" to "Rich notes with version history, kept inside the same vault.",
-        "Developer vault" to "Signing profiles, API keys and recovery instructions.",
-        "Authenticator" to "TOTP/HOTP/Steam, verified against the RFC test vectors."
-    )) {
-        val card = card(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(Text.title(app, title, 15f))
-            addView(spacer(4f))
-            addView(Text.body(app, sub, 13f))
-        })
-        col.addView(card)
-        col.addView(spacer(10f))
+    // --- feature cards (staggered rise on entry)
+    val features = listOf(
+        Triple(Icon.KEY, "Passwords & passkeys", "Logins, TOTP, password health and a real backup doctor."),
+        Triple(Icon.NOTE, "Encrypted notes", "Rich notes with version history, kept inside the same vault."),
+        Triple(Icon.TERMINAL, "Developer vault", "Signing profiles, API keys and recovery instructions."),
+        Triple(Icon.AUTHENTICATOR, "Authenticator", "TOTP/HOTP/Steam, verified against the RFC test vectors.")
+    )
+    for ((index, feature) in features.withIndex()) {
+        val (icon, title, sub) = feature
+        val card = NimbusCard(this, `in`.evorez.vault.app.ui.Nimbus.R_CARD).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(Ui.dp(app, 16f), Ui.dp(app, 14f), Ui.dp(app, 16f), Ui.dp(app, 14f))
+            val plate = FrameLayout(app).apply {
+                background = Material.plate(app, Ui.Colors.accentMuted, 40f, 13f)
+                layoutParams = LinearLayout.LayoutParams(Ui.dp(app, 40f), Ui.dp(app, 40f))
+            }
+            plate.addView(IconView(app).apply {
+                this.icon = icon; tint = Ui.Colors.accent; weightDp = 2f
+            }, FrameLayout.LayoutParams(Ui.dp(app, 19f), Ui.dp(app, 19f), Gravity.CENTER))
+            addView(plate)
+            val textCol = LinearLayout(app).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = Ui.dp(app, 14f) }
+            }
+            textCol.addView(Text.title(app, title, 15f))
+            textCol.addView(spacer(2f))
+            textCol.addView(Text.body(app, sub, 12.5f))
+            addView(textCol)
+        }
+        col.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Ui.dp(app, 10f) })
+        if (!Motion.reduceMotion) {
+            card.alpha = 0f
+            card.translationY = Ui.dp(app, 14f).toFloat()
+            card.animate().alpha(1f).translationY(0f)
+                .setStartDelay(60L + index * 55L)
+                .setDuration(360L).setInterpolator(Motion.easeOut).start()
+        }
     }
 
-    col.addView(spacer(14f))
+    col.addView(spacer(16f))
     col.addView(primaryButton("Create your vault") { render { showCreateVault(it) } }.also {
         it.layoutParams = LinearLayout.LayoutParams(-1, -2)
     })
@@ -71,7 +117,7 @@ fun VaultApp.showOnboarding(frame: FrameLayout) {
     col.addView(secondaryButton("I already have a .evorez backup") { render { showRestoreOnboarding(it) } }.also {
         it.layoutParams = LinearLayout.LayoutParams(-1, -2)
     })
-    col.addView(spacer(18f))
+    col.addView(spacer(20f))
     col.addView(Text.body(this, "Passphrase is never stored. If you forget it, your data is unrecoverable — that is the point.", 12.5f, Ui.Colors.textTertiary))
 }
 
@@ -79,7 +125,7 @@ private fun VaultApp.rootOf(frame: FrameLayout, build: () -> View) {
     val app = this
     val scroll = ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
         addView(build())
     }
     frame.addView(scroll)
@@ -87,7 +133,7 @@ private fun VaultApp.rootOf(frame: FrameLayout, build: () -> View) {
 
 fun VaultApp.showCreateVault(frame: FrameLayout) {
     val app = this
-    val scroll = ScrollView(this).also { it.isFillViewport = true; it.setBackgroundColor(Ui.Colors.background) }
+    val scroll = ScrollView(this).also { it.isFillViewport = true; it.setBackgroundColor(0x00000000) }
     frame.addView(scroll)
     val col = column()
     scroll.addView(col)
@@ -165,34 +211,57 @@ private fun VaultApp.recordAndOpen(vault: Vault, pass: String, keyMaterial: Byte
 
 fun VaultApp.showLock(frame: FrameLayout) {
     val app = this
-    val scroll = ScrollView(this).also { it.isFillViewport = true; it.setBackgroundColor(Ui.Colors.background) }
+    val scroll = ScrollView(this).also {
+        it.isFillViewport = true
+        it.isVerticalScrollBarEnabled = false
+        it.setBackgroundColor(0x00000000)
+    }
     frame.addView(scroll)
     val col = column()
     scroll.addView(col)
-    col.addView(spacer(50f))
+
+    col.addView(safeAreaSpacer(36f))
+
+    // The lock orb: a glass medallion whose accent halo breathes when focus is
+    // in the passphrase field (the field itself is the hero of this screen).
+    val summaries = store.summarise()
+    val currentId = activeVaultId?.takeIf { id -> summaries.any { it.id == id } } ?: summaries.firstOrNull()?.id
+    val summary = summaries.firstOrNull { it.id == currentId }
+
+    val orb = FrameLayout(this).apply {
+        background = Material.plate(app, Ui.Colors.accentMuted, 84f, 42f)
+        layoutParams = LinearLayout.LayoutParams(Ui.dp(app, 84f), Ui.dp(app, 84f))
+    }
+    orb.addView(IconView(this).apply {
+        icon = Icon.LOCK; tint = Ui.Colors.accent; weightDp = 1.8f
+    }, FrameLayout.LayoutParams(Ui.dp(app, 38f), Ui.dp(app, 38f), Gravity.CENTER))
+    val orbWrap = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        layoutParams = LinearLayout.LayoutParams(-1, -2)
+    }
+    orbWrap.addView(orb)
+    col.addView(orbWrap)
+    col.addView(spacer(18f))
     col.addView(TextView(this).apply {
         text = "EVOREZ VAULT"
-        textSize = 12f
-        letterSpacing = 0.3f
+        textSize = 11.5f
+        letterSpacing = 0.30f
         setTextColor(Ui.Colors.accent)
         typeface = Ui.typeface(Typeface.BOLD)
         gravity = Gravity.CENTER
         layoutParams = LinearLayout.LayoutParams(-1, -2)
     })
-    col.addView(spacer(14f))
+    col.addView(spacer(10f))
     col.addView(TextView(this).apply {
         text = "Locked"
-        textSize = 30f
+        textSize = 32f
         setTextColor(Ui.Colors.textPrimary)
-        typeface = Ui.typeface(Typeface.BOLD)
+        typeface = Ui.typeface(700)
         gravity = Gravity.CENTER
         layoutParams = LinearLayout.LayoutParams(-1, -2)
     })
-    col.addView(spacer(6f))
-
-    val summaries = store.summarise()
-    val currentId = activeVaultId?.takeIf { id -> summaries.any { it.id == id } } ?: summaries.firstOrNull()?.id
-    val summary = summaries.firstOrNull { it.id == currentId }
+    col.addView(spacer(4f))
     col.addView(TextView(this).apply {
         text = summary?.name ?: "No vault yet"
         textSize = 15f
@@ -200,7 +269,7 @@ fun VaultApp.showLock(frame: FrameLayout) {
         gravity = Gravity.CENTER
         layoutParams = LinearLayout.LayoutParams(-1, -2)
     })
-    col.addView(spacer(26f))
+    col.addView(spacer(28f))
 
     if (summary == null) {
         col.addView(primaryButton("Create a vault") { render { showCreateVault(it) } }.also {
@@ -213,17 +282,28 @@ fun VaultApp.showLock(frame: FrameLayout) {
         return
     }
 
-    val passField = field("Master passphrase", password = true)
-    col.addView(passField)
+    val secure = SecureInput(this, "Master passphrase")
+    val passField = secure.field
+    col.addView(secure, LinearLayout.LayoutParams(-1, -2))
     col.addView(spacer(10f))
     val errorView = Text.body(this, "", 13f, Ui.Colors.danger)
     col.addView(errorView)
     col.addView(spacer(10f))
 
+    // The orb glow follows focus with a spring.
+    passField.setOnFocusChangeListener { _, focused ->
+        if (Motion.reduceMotion) {
+            orb.alpha = if (focused) 1f else 0.9f
+            return@setOnFocusChangeListener
+        }
+        Motion.spring(orb.alpha, if (focused) 1f else 0.88f, config = Motion.Spring.SNAPPY, onUpdate = { orb.alpha = it.coerceIn(0f, 1f) })
+    }
+
     val unlock = {
         val pass = passField.text.toString()
         if (pass.isEmpty()) {
             errorView.text = "Enter your passphrase."
+            secure.shake()
         } else {
             val keyMaterial = if (summary.keyFileRequired) store.keyFileMaterial(store.keyFileIdFor(summary.id)) else null
             val result = store.load(summary.id, pass.toCharArray(), keyMaterial)
@@ -232,6 +312,9 @@ fun VaultApp.showLock(frame: FrameLayout) {
                 is VaultStore.LoadResult.WrongPassphrase -> {
                     audit = AuditLog.record(audit, AuditLog.Event.VAULT_OPEN_FAILED, summary.name)
                     errorView.text = "Wrong passphrase."
+                    // One damped shake, never a loop: the field tells the user
+                    // "no" without the screen moving under their finger.
+                    secure.shake()
                 }
                 is VaultStore.LoadResult.Corrupt -> errorView.text = "Vault file is damaged: ${result.detail}"
                 is VaultStore.LoadResult.NeedsKeyFile -> errorView.text = "This vault also needs its key file."
@@ -250,9 +333,6 @@ fun VaultApp.showLock(frame: FrameLayout) {
                 onKeys = { bioKeys ->
                     val opened = onUnlockedWithKeys(summary.id, bioKeys)
                     if (!opened) {
-                        // The released keys no longer open this vault (stale
-                        // envelope after a passphrase change, for instance).
-                        // Drop the envelope and fall back to the passphrase.
                         AndroidCrypto.clearBiometricEnvelope(app)
                         toast("Biometric unlock could not verify this vault. Use your passphrase.")
                         rerender()
@@ -294,7 +374,7 @@ fun timeoutLabel(millis: Long): String = when {
 /** Onboarding path for restoring an existing encrypted backup. */
 fun VaultApp.showRestoreOnboarding(frame: FrameLayout) {
     val app = this
-    val scroll = ScrollView(this).also { it.isFillViewport = true; it.setBackgroundColor(Ui.Colors.background) }
+    val scroll = ScrollView(this).also { it.isFillViewport = true; it.setBackgroundColor(0x00000000) }
     frame.addView(scroll)
     val col = column()
     scroll.addView(col)
@@ -354,7 +434,7 @@ fun VaultApp.showRestorePassphrase(frame: FrameLayout) {
         render { showOnboarding(it) }
         return
     }
-    val scroll = ScrollView(this).also { it.isFillViewport = true; it.setBackgroundColor(Ui.Colors.background) }
+    val scroll = ScrollView(this).also { it.isFillViewport = true; it.setBackgroundColor(0x00000000) }
     frame.addView(scroll)
     val col = column()
     scroll.addView(col)

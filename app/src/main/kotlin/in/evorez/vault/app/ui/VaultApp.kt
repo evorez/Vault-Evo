@@ -559,7 +559,9 @@ open class VaultApp : Activity() {
 
     fun column(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(Ui.dp(this@VaultApp, 20f), Ui.dp(this@VaultApp, 18f), Ui.dp(this@VaultApp, 20f), Ui.dp(this@VaultApp, 40f))
+        // Content is already inset from the system bars by the content root,
+        // so this is purely the NIMBUS rhythm: 20dp gutters, generous bottom.
+        setPadding(Ui.dp(this@VaultApp, 20f), Ui.dp(this@VaultApp, 16f), Ui.dp(this@VaultApp, 20f), Ui.dp(this@VaultApp, 36f))
     }
 
     fun row(): LinearLayout = LinearLayout(this).apply {

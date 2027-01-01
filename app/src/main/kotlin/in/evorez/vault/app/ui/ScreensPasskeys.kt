@@ -21,7 +21,7 @@ fun VaultApp.showPasskeys(frame: FrameLayout) {
     val vault = vault ?: return
     val scroll = android.widget.ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
     }
     frame.addView(scroll)
     val col = column()
@@ -103,7 +103,7 @@ fun VaultApp.showCreatePasskey(frame: FrameLayout) {
     val vault = vault ?: return
     val scroll = android.widget.ScrollView(this).apply {
         isFillViewport = true
-        setBackgroundColor(Ui.Colors.background)
+        setBackgroundColor(0x00000000)
     }
     frame.addView(scroll)
     val col = column()
