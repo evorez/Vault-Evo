@@ -98,9 +98,14 @@ class VisualCaptureTest {
         // Also drop a copy in a shared location the CI shell user can always
         // read (the per-app external dir is scoped storage).  Runs as the shell
         // user through UiAutomation; failure here never fails the capture.
+        // Copy the PNG out to shared storage so CI can collect it.  The path is
+        // absolute (the app's external files dir is NOT under the data dir that
+        // `run-as` starts in), and the destination folder is re-created here so
+        // a missing folder can never silently swallow the copy.
         runCatching {
             DeviceTestHarness.shell(
-                "run-as in.evorez.vault.agent2 cat 'files/nimbus-shots/$name.png' > /sdcard/Download/nimbus-shots/$name.png"
+                "mkdir -p /sdcard/Download/nimbus-shots; run-as in.evorez.vault.agent2 cat '" + file.absolutePath +
+                    "' > /sdcard/Download/nimbus-shots/$name.png; chmod 644 /sdcard/Download/nimbus-shots/$name.png"
             )
         }
     }

@@ -67,7 +67,12 @@ timeout 900 ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace \
 # `adb shell` runs as the shell user, which cannot list a per-app directory, so
 # the files are streamed out with `run-as` (the debug build is debuggable).
 mkdir -p "${OUT}/shots"
-timeout 120 adb exec-out "run-as ${PKG} tar -C files/nimbus-shots -cf - ." > "${OUT}/shots.tar" 2>/dev/null || true
+# The app's external files dir is the absolute path below; `run-as` starts in
+# the app's data dir, so both are tried.
+timeout 120 adb exec-out "run-as ${PKG} tar -C /storage/emulated/0/Android/data/${PKG}/files/nimbus-shots -cf - ." > "${OUT}/shots.tar" 2>/dev/null || true
+if ! tar -tf "${OUT}/shots.tar" >/dev/null 2>&1; then
+  timeout 120 adb exec-out "run-as ${PKG} tar -C files/nimbus-shots -cf - ." > "${OUT}/shots.tar" 2>/dev/null || true
+fi
 if [ -s "${OUT}/shots.tar" ] && tar -tf "${OUT}/shots.tar" >/dev/null 2>&1; then
   tar -xf "${OUT}/shots.tar" -C "${OUT}/shots" 2>/dev/null || true
   echo "[nimbus] streamed screenshots via run-as tar: $(ls "${OUT}/shots" | wc -l) file(s)"
@@ -77,10 +82,13 @@ fi
 rm -f "${OUT}/shots.tar"
 # Primary source: the capture suite also copies every PNG (and nimbus-perf.json)
 # into shared storage, which the shell user can always list.
+timeout 30 adb shell "ls -la /sdcard/Download/nimbus-shots 2>&1" | head -40 || true
 if timeout 30 adb shell ls /sdcard/Download/nimbus-shots >/dev/null 2>&1; then
   timeout 180 adb pull /sdcard/Download/nimbus-shots "${OUT}/shots-shared" >/dev/null 2>&1 || true
   echo "[nimbus] pulled shared screenshots: $(find "${OUT}/shots-shared" -type f 2>/dev/null | wc -l) file(s)"
 fi
+# Last resort: the app's own external files dir, listed by the app uid.
+timeout 60 adb shell "run-as ${PKG} ls -la /storage/emulated/0/Android/data/${PKG}/files/nimbus-shots 2>&1" | head -10 || true
 # Fallback: some images were copied by the assertion shard's adb pull path.
 for dir in "/sdcard/Android/data/${PKG}/files/nimbus-shots" "/storage/emulated/0/Android/data/${PKG}/files/nimbus-shots"; do
   if timeout 30 adb shell ls "$dir" >/dev/null 2>&1; then

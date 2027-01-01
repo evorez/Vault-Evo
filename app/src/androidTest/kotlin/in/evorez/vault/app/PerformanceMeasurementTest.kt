@@ -161,7 +161,8 @@ class PerformanceMeasurementTest {
         perfFile.writeText(report.toString())
         runCatching {
             DeviceTestHarness.shell(
-                "run-as in.evorez.vault.agent2 cat 'files/nimbus-shots/nimbus-perf.json' > /sdcard/Download/nimbus-shots/nimbus-perf.json"
+                "mkdir -p /sdcard/Download/nimbus-shots; run-as in.evorez.vault.agent2 cat '" + perfFile.absolutePath +
+                    "' > /sdcard/Download/nimbus-shots/nimbus-perf.json; chmod 644 /sdcard/Download/nimbus-shots/nimbus-perf.json"
             )
         }
     }
