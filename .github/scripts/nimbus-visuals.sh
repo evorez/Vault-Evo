@@ -26,6 +26,13 @@ echo "[nimbus] adb -> ${ADB:-MISSING}"
 export PATH="$(dirname "${ADB:-/usr/bin/adb}"):${PATH}"
 
 PKG="in.evorez.vault.agent2"
+# Prefer the package the harness actually installed (the debug variant's
+# applicationId may be suffixed); fall back to the literal above.
+if adb shell pm list packages in.evorez.vault >/dev/null 2>&1; then
+  INSTALLED="$(adb shell pm list packages in.evorez.vault | tr -d '\r' | sed 's/^package://' | grep -v '\.test$' | head -1)"
+  [ -n "${INSTALLED}" ] && PKG="${INSTALLED}"
+fi
+echo "[nimbus] package -> ${PKG}"
 OUT="nimbus-artifacts"
 LOG="nimbus-visuals.log"
 mkdir -p "${OUT}"
@@ -105,6 +112,7 @@ for sub in shots shots-shared shots-fallback; do
   fi
 done
 
+timeout 30 adb shell "ls -la /sdcard/Download/nimbus-shots 2>&1" || true
 ls -la "${OUT}" | sed -n '1,80p'
 echo "[nimbus] PNG files: $(find "${OUT}" -name '*.png' | wc -l)"
 echo "[nimbus] MP4 files: $(find "${OUT}" -name '*.mp4' | wc -l)"

@@ -104,8 +104,8 @@ class VisualCaptureTest {
         // a missing folder can never silently swallow the copy.
         runCatching {
             DeviceTestHarness.shell(
-                "mkdir -p /sdcard/Download/nimbus-shots; run-as in.evorez.vault.agent2 cat '" + file.absolutePath +
-                    "' > /sdcard/Download/nimbus-shots/$name.png; chmod 644 /sdcard/Download/nimbus-shots/$name.png"
+                "mkdir -p /sdcard/Download/nimbus-shots; run-as " + DeviceTestHarness.appContext.packageName +
+                    " cat '" + file.absolutePath + "' > /sdcard/Download/nimbus-shots/$name.png; chmod 644 /sdcard/Download/nimbus-shots/$name.png"
             )
         }
     }
