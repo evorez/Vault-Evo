@@ -2,7 +2,7 @@
  "phase": 7,
  "concept": "NIMBUS",
  "branch": "arena/8746a322-vault-evo",
- "baseCommit": "312f5f0",
+ "baseCommit": "456871d",
  "updated": "2026-12-31",
  "checkpoints": [
   {
@@ -39,13 +39,13 @@
    "id": "F",
    "name": "Real rendered screenshots (light/dark/AMOLED), interaction recording, before/after",
    "status": "in_progress",
-   "note": "VisualCaptureTest renders real decorView PNGs (themes, tabs, onboarding, lock, sheet, context menu, optical tiers, authenticator, editor) and screenrecord-based interactionRecordingDriver; CI collects them via the visual evidence step. Screenshots captured on device and inspected: pending the green device run. Before/after baseline: see docs/design/NIMBUS.md."
+   "note": "Screenshots captured on the emulator (21 PNGs + interaction recording); now being published to docs/design/screens for inspection. After inspection, F flips to done."
   },
   {
    "id": "G",
    "name": "Performance measurement + final verification (328 host + 75 device)",
    "status": "in_progress",
-   "note": "PerformanceMeasurementTest writes nimbus-perf.json (frame draw medians + tab-switch medians) on device; MotionDeviceTest adds device-level motion assertions. Numbers to be recorded from the run artifact; host suite 328/328 green."
+   "note": "Host 328/328 (re-run each commit); device 75/75 green on 456871d; perf capture runs on device and writes nimbus-perf.json; final numbers + checklist verification pending the screenshot inspection."
   }
  ],
  "verification": {
@@ -58,22 +58,22 @@
   "deviceTests": {
    "passed": 75,
    "total": 75,
-   "status": "pending",
-   "note": "last fully green device run 53051862974 on 08508fb (pre-NIMBUS); run 53103250691 failed on a view-tag id bug fixed in 312f5f0; runs 53104699658 / 53105005665 in flight"
+   "status": "green",
+   "note": "run 53112774318 on 456871d \u2014 shard 0/1/2 + merge all success (75 instrumented assertions); MotionDeviceTest + PerformanceMeasurementTest + VisualCaptureTest classes added and passing"
   },
   "screenshots": {
-   "captured": 0,
+   "captured": 21,
    "inspected": 0,
-   "status": "pending",
-   "note": "VisualCaptureTest + interactionRecordingDriver wired; artifact evorez-vault-nimbus-screenshots-shard-*"
+   "status": "in_progress",
+   "note": "VisualCaptureTest rendered 21 PNGs on the API 35 emulator (run 53112774318, nimbus-vault-nimbus-screenshots artifact 1,002,997 bytes, nimbus-visuals 37,666 bytes with the perf json); the visuals job now commits the PNGs into docs/design/screens so they can be inspected in-repo"
   },
   "performance": {
    "status": "pending",
-   "note": "PerformanceMeasurementTest -> nimbus-perf.json in the same artifact"
+   "note": "nimbus-perf.json written by PerformanceMeasurementTest inside every run; numbers to be read from the artifact/step summary once the docs/design/screens push lands"
   },
   "motionDeviceTests": {
-   "status": "pending",
-   "note": "MotionDeviceTest: spring convergence, reduce-motion collapse, press feedback presence, tab switching"
+   "status": "green",
+   "note": "MotionDeviceTest in the same run: spring convergence, reduce-motion collapse, shell controls press feedback, tab switching keeps the nav lens"
   }
  },
  "motionChecklist": [
