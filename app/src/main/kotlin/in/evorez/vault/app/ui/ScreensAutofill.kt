@@ -11,6 +11,8 @@ import `in`.evorez.vault.app.autofill.AutofillDiagnostics
 import `in`.evorez.vault.app.autofill.TrustEvidence
 import `in`.evorez.vault.app.autofill.TrustedBrowsers
 import `in`.evorez.vault.app.security.AndroidCrypto
+import `in`.evorez.vault.app.ui.design.nimbusBackButton
+import `in`.evorez.vault.app.ui.design.nimbusScroll
 import `in`.evorez.vault.core.model.AppBinding
 import `in`.evorez.vault.core.model.LoginItem
 
@@ -22,27 +24,20 @@ import `in`.evorez.vault.core.model.LoginItem
 fun VaultApp.showAutofillSecurity(frame: FrameLayout) {
     val app = this
     val vault = vault ?: return
-    val scroll = ScrollView(this).also { it.isFillViewport = true; it.setBackgroundColor(0x00000000) }
-    frame.addView(scroll)
     val col = column()
-    scroll.addView(col)
+    frame.addView(nimbusScroll(this) { col })
 
-    col.addView(spacer(18f))
-    col.addView(TextView(this).apply {
-        text = "AUTOFILL SECURITY"
-        textSize = 12f
-        letterSpacing = 0.3f
-        setTextColor(Ui.Colors.accent)
-        typeface = Ui.typeface(Typeface.BOLD)
-    })
-    col.addView(spacer(8f))
+    col.addView(nimbusBackButton(this, "Back") { goHome(3) })
+    col.addView(spacer(14f))
+    col.addView(Text.label(this, "Autofill security"))
+    col.addView(spacer(6f))
     col.addView(Text.title(this, "Who may be filled", 24f))
-    col.addView(spacer(8f))
-    col.addView(Text.body(this,
+    col.addView(spacer(10f))
+    col.addView(card(Text.body(this,
         "Evorez Vault only offers a login while this vault is unlocked in the app, and only when the caller can be verified. " +
             "A native app must match a login's pinned signing certificate; a web page must be shown by the system browser, a " +
             "browser you pin below, or an app the operating system says owns the domain.",
-        12.5f, Ui.Colors.textSecondary))
+        12.5f, Ui.Colors.textSecondary)))
     col.addView(spacer(16f))
 
     // In-app switch

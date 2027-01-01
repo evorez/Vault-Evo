@@ -1,5 +1,7 @@
 package `in`.evorez.vault.app.ui
 
+import `in`.evorez.vault.app.ui.design.nimbusBackButton
+import `in`.evorez.vault.app.ui.design.nimbusScroll
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -156,19 +158,16 @@ fun VaultApp.showQrScan(frame: FrameLayout, hint: String = "Point the camera at 
         return
     }
     val app = this
-    val scroll = android.widget.ScrollView(this).apply {
-        isFillViewport = true
-        setBackgroundColor(0x00000000)
-    }
-    frame.addView(scroll)
     val col = column()
-    scroll.addView(col)
+    frame.addView(nimbusScroll(this) { col })
 
+    col.addView(nimbusBackButton(this, "Back") { goHome(1) })
+    col.addView(spacer(14f))
     col.addView(Text.label(this, "Scan QR"))
     col.addView(spacer(6f))
     col.addView(Text.title(this, "Camera scan", 22f))
-    col.addView(spacer(4f))
-    col.addView(Text.body(this, hint, 12.5f, Ui.Colors.textTertiary))
+    col.addView(spacer(10f))
+    col.addView(card(Text.body(this, hint, 12.5f, Ui.Colors.textSecondary)))
     col.addView(spacer(14f))
 
     val preview = SurfaceView(this).also {
@@ -274,13 +273,8 @@ fun VaultApp.showQrConfirm(frame: FrameLayout) {
     val parsed = runCatching {
         `in`.evorez.vault.core.otp.AuthenticatorOps.entryFromUri(uri)
     }.getOrNull()
-    val scroll = android.widget.ScrollView(this).apply {
-        isFillViewport = true
-        setBackgroundColor(0x00000000)
-    }
-    frame.addView(scroll)
     val col = column()
-    scroll.addView(col)
+    frame.addView(nimbusScroll(this) { col })
 
     col.addView(Text.label(this, "Add authenticator entry"))
     col.addView(spacer(8f))

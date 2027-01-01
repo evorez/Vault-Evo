@@ -4,6 +4,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import `in`.evorez.vault.app.autofill.PendingSaves
 import `in`.evorez.vault.core.audit.AuditLog
+import `in`.evorez.vault.app.ui.design.nimbusScroll
 import `in`.evorez.vault.core.autofill.PasswordAutosave
 
 /**
@@ -69,19 +70,14 @@ fun VaultApp.showAutosaveConfirm(frame: FrameLayout) {
     }
     pendingMessage = null
 
-    val scroll = android.widget.ScrollView(this).apply {
-        isFillViewport = true
-        setBackgroundColor(0x00000000)
-    }
-    frame.addView(scroll)
     val col = column()
-    scroll.addView(col)
+    frame.addView(nimbusScroll(this) { col })
 
     col.addView(Text.label(this, "Save password"))
-    col.addView(spacer(8f))
-    col.addView(Text.title(this, proposal.title.ifEmpty { "Untitled login" }, 20f))
-    col.addView(spacer(4f))
-    col.addView(Text.body(this, proposal.message, 13f, Ui.Colors.textSecondary))
+    col.addView(spacer(6f))
+    col.addView(Text.title(this, proposal.title.ifEmpty { "Untitled login" }, 22f))
+    col.addView(spacer(10f))
+    col.addView(card(Text.body(this, proposal.message, 12.5f, Ui.Colors.textSecondary)))
 
     col.addView(spacer(12f))
     col.addView(Text.body(
@@ -115,7 +111,7 @@ fun VaultApp.showAutosaveConfirm(frame: FrameLayout) {
     }
 
     col.addView(spacer(14f))
-    col.addView(Text.body(this, "Destination vault: ${proposal.destination.name}", 12.5f, Ui.Colors.textSecondary))
+    col.addView(card(Text.body(this, "Destination vault: ${proposal.destination.name}", 12.5f, Ui.Colors.textSecondary)))
     if (proposal.destinationOptions.size > 1) {
         col.addView(spacer(10f))
         for (opt in proposal.destinationOptions) {
