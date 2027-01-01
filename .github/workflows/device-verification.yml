@@ -399,7 +399,10 @@ jobs:
   nimbus-visuals:
     name: NIMBUS screenshots, recording and performance (API 35)
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # The capture suite (8 instrumented tests, ~15 min on the emulator) plus the
+    # screenrecord driver pass (~4 min) plus emulator boot/build: 40 min was too
+    # tight and cancelled a perfectly healthy run.  GitHub caps hosted jobs at 6 h.
+    timeout-minutes: 90
     steps:
       - name: Check out source
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
