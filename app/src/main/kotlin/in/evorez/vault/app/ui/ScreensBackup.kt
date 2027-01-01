@@ -10,6 +10,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import `in`.evorez.vault.app.security.AndroidCrypto
+import `in`.evorez.vault.app.ui.design.Icon
+import `in`.evorez.vault.app.ui.design.nimbusActionRow
+import `in`.evorez.vault.app.ui.design.nimbusBackButton
+import `in`.evorez.vault.app.ui.design.nimbusScroll
 import `in`.evorez.vault.core.audit.AuditLog
 import `in`.evorez.vault.core.backup.BackupDoctor
 import `in`.evorez.vault.core.crypto.Crypto
@@ -22,21 +26,19 @@ fun VaultApp.backupNow(): Unit {
     val app = this
     val vault = vault ?: return
     val passField = field("Backup passphrase (may be the vault passphrase)", password = true)
-    val scroll = ScrollView(this).apply {
-        isFillViewport = true
-        setBackgroundColor(0x00000000)
-        addView(column())
-    }
+    val col = column()
+    val scroll = nimbusScroll(this) { col }
     root?.let { frame ->
         frame.removeAllViews()
         frame.addView(scroll)
     }
-    val col = scroll.getChildAt(0) as LinearLayout
+    col.addView(nimbusBackButton(this, "Back") { goHome() })
+    col.addView(spacer(14f))
     col.addView(Text.label(this, "Encrypted backup"))
     col.addView(spacer(6f))
     col.addView(Text.title(this, "Create a verified backup", 22f))
-    col.addView(spacer(6f))
-    col.addView(Text.body(this, "The vault is sealed with a fresh salt under this passphrase, then verified through all five Backup Doctor stages before it is reported as good.", 13f))
+    col.addView(spacer(10f))
+    col.addView(card(Text.body(this, "The vault is sealed with a fresh salt under this passphrase, then verified through all five Backup Doctor stages before it is reported as good.", 12.5f, Ui.Colors.textSecondary)))
     col.addView(spacer(16f))
     col.addView(passField)
     col.addView(spacer(10f))
@@ -98,19 +100,16 @@ private fun VaultApp.shareFile(file: File) {
 fun VaultApp.showBackupDoctor(frame: FrameLayout) {
     val app = this
     val vault = vault ?: return
-    val scroll = ScrollView(this).apply {
-        isFillViewport = true
-        setBackgroundColor(0x00000000)
-        addView(column())
-    }
-    frame.addView(scroll)
-    val col = scroll.getChildAt(0) as LinearLayout
+    val col = column()
+    frame.addView(nimbusScroll(this) { col })
 
+    col.addView(nimbusBackButton(this, "Back") { goHome(3) })
+    col.addView(spacer(14f))
     col.addView(Text.label(this, "Security"))
     col.addView(spacer(6f))
     col.addView(Text.title(this, "Backup Doctor", 24f))
-    col.addView(spacer(8f))
-    col.addView(Text.body(this, "A file existing proves nothing. Each backup is verified through five stages, and the fifth actually restores it into a separate vault.", 13f))
+    col.addView(spacer(10f))
+    col.addView(card(Text.body(this, "A file existing proves nothing. Each backup is verified through five stages, and the fifth actually restores it into a separate vault.", 12.5f, Ui.Colors.textSecondary)))
     col.addView(spacer(16f))
 
     val passField = field("Recovery passphrase to verify with", password = true)
@@ -121,12 +120,28 @@ fun VaultApp.showBackupDoctor(frame: FrameLayout) {
 
     fun renderReport(report: BackupDoctor.Report) {
         reportHolder.removeAllViews()
-        val cardView = card(LinearLayout(this).apply {
+        val passed = report.stages.count { it.status == BackupDoctor.Status.PASS }
+        val total = report.stages.size.coerceAtLeast(1)
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val ring = `in`.evorez.vault.app.ui.design.NimbusRing(app).apply {
+            fraction = passed.toFloat() / total.toFloat()
+            color = if (report.recoverable) Ui.Colors.success else Ui.Colors.warning
+            centerText = "$passed/$total"
+            centerColor = if (report.recoverable) Ui.Colors.success else Ui.Colors.warning
+        }
+        head.addView(ring, LinearLayout.LayoutParams(Ui.dp(app, 72f), Ui.dp(app, 72f)))
+        val textSide = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(Text.title(app, if (report.recoverable) "Recoverable" else "Not verified", 18f, if (report.recoverable) Ui.Colors.success else Ui.Colors.warning))
-            addView(spacer(6f))
-            addView(Text.body(app, report.summary, 13f))
-        })
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = Ui.dp(app, 14f) }
+        }
+        textSide.addView(Text.title(app, if (report.recoverable) "Recoverable" else "Not verified", 18f, if (report.recoverable) Ui.Colors.success else Ui.Colors.warning))
+        textSide.addView(spacer(6f))
+        textSide.addView(Text.body(app, report.summary, 12.5f, Ui.Colors.textSecondary))
+        head.addView(textSide)
+        val cardView = card(head)
         reportHolder.addView(cardView)
         reportHolder.addView(spacer(12f))
         for (stage in report.stages) {
@@ -188,18 +203,15 @@ fun VaultApp.showBackupDoctor(frame: FrameLayout) {
 /** Import screen: file chooser then preview. */
 fun VaultApp.showImport(frame: FrameLayout) {
     val app = this
-    val scroll = ScrollView(this).apply {
-        isFillViewport = true
-        setBackgroundColor(0x00000000)
-        addView(column())
-    }
-    frame.addView(scroll)
-    val col = scroll.getChildAt(0) as LinearLayout
+    val col = column()
+    frame.addView(nimbusScroll(this) { col })
+    col.addView(nimbusBackButton(this, "Back") { goHome(4) })
+    col.addView(spacer(14f))
     col.addView(Text.label(this, "Import"))
     col.addView(spacer(6f))
     col.addView(Text.title(this, "Import credentials", 22f))
-    col.addView(spacer(6f))
-    col.addView(Text.body(this, "Supported: Chrome / Google Password Manager CSV, Bitwarden CSV, KeePass CSV, 1Password CSV, Aegis JSON and Evorez JSON. Nothing is written until you approve the preview.", 13f))
+    col.addView(spacer(10f))
+    col.addView(card(Text.body(this, "Supported: Chrome / Google Password Manager CSV, Bitwarden CSV, KeePass CSV, 1Password CSV, Aegis JSON and Evorez JSON. Nothing is written until you approve the preview.", 12.5f, Ui.Colors.textSecondary)))
     col.addView(spacer(16f))
     col.addView(primaryButton("Choose file") {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -236,14 +248,11 @@ fun VaultApp.showImportPreview(frame: FrameLayout) {
         render { showImport(it) }
         return
     }
-    val scroll = ScrollView(this).apply {
-        isFillViewport = true
-        setBackgroundColor(0x00000000)
-        addView(column())
-    }
-    frame.addView(scroll)
-    val col = scroll.getChildAt(0) as LinearLayout
+    val col = column()
+    frame.addView(nimbusScroll(this) { col })
 
+    col.addView(nimbusBackButton(this, "Back") { pendingImportBytes = null; goHome(4) })
+    col.addView(spacer(14f))
     col.addView(Text.label(this, "Import preview"))
     col.addView(spacer(6f))
     col.addView(Text.title(this, pendingImportName, 20f))
