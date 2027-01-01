@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# NIMBUS visual capture + interaction recording + performance measurement.
+#
+# Runs only the VisualCaptureTest and PerformanceMeasurementTest classes on the
+# API 35 emulator with animations LEFT ON (the assertion suite turns them off;
+# motion must be visible here).  Rendered PNGs land in the app's external files
+# dir and are pulled into nimbus-artifacts/.  Every adb call is bounded.
+set -u
+
+PKG="in.evorez.vault.agent2"
+OUT="nimbus-artifacts"
+LOG="nimbus-visuals.log"
+mkdir -p "${OUT}"
+
+echo "[nimbus] starting at $(date -u +%FT%TZ)"
+
+# Keep animations on: the emulator runner's disable-animations is false here,
+# but make it explicit in case the image ships with them off.
+adb shell settings put global window_animation_scale 1 >/dev/null 2>&1 || true
+adb shell settings put global transition_animation_scale 1 >/dev/null 2>&1 || true
+adb shell settings put global animator_duration_scale 1 >/dev/null 2>&1 || true
+
+# Clear any screenshots from a previous run.
+timeout 30 adb shell "rm -rf /sdcard/Android/data/${PKG}/files/nimbus-shots" >/dev/null 2>&1 || true
+
+# 1. Interaction recording: run the driver test with screenrecord in parallel.
+echo "[nimbus] recording interaction"
+timeout 40 adb shell screenrecord --time-limit 26 --bit-rate 4000000 /sdcard/nimbus-interaction.mp4 >/dev/null 2>&1 &
+REC_PID=$!
+sleep 2
+timeout 300 ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace \
+  -Pandroid.testInstrumentationRunnerArguments.class="in.evorez.vault.app.VisualCaptureTest#interactionRecordingDriver" \
+  >> "${LOG}" 2>&1 || echo "[nimbus] interaction driver exited non-zero (continuing)"
+sleep 3
+wait "${REC_PID}" 2>/dev/null || true
+timeout 60 adb pull /sdcard/nimbus-interaction.mp4 "${OUT}/nimbus-interaction.mp4" >/dev/null 2>&1 || true
+timeout 30 adb shell rm -f /sdcard/nimbus-interaction.mp4 >/dev/null 2>&1 || true
+
+# 2. Screenshots + performance: the rest of VisualCaptureTest and the perf suite.
+echo "[nimbus] capturing screenshots and measuring frames"
+timeout 900 ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace \
+  -Pandroid.testInstrumentationRunnerArguments.class="in.evorez.vault.app.VisualCaptureTest,in.evorez.vault.app.PerformanceMeasurementTest" \
+  >> "${LOG}" 2>&1 || echo "[nimbus] capture suite exited non-zero (continuing)"
+
+# 3. Pull the rendered images and the perf report.
+for dir in "/sdcard/Android/data/${PKG}/files/nimbus-shots" "/storage/emulated/0/Android/data/${PKG}/files/nimbus-shots"; do
+  if timeout 30 adb shell ls "$dir" >/dev/null 2>&1; then
+    timeout 120 adb pull "$dir" "${OUT}/shots" >/dev/null 2>&1 || true
+    break
+  fi
+done
+
+# Flatten whatever was pulled into nimbus-artifacts/ for a predictable artifact.
+if [ -d "${OUT}/shots" ]; then
+  find "${OUT}/shots" -type f \( -name '*.png' -o -name '*.json' \) -exec mv -f {} "${OUT}/" \; 2>/dev/null || true
+  rm -rf "${OUT}/shots"
+fi
+
+ls -la "${OUT}" | sed -n '1,80p'
+echo "[nimbus] PNG files: $(find "${OUT}" -name '*.png' | wc -l)"
+echo "[nimbus] MP4 files: $(find "${OUT}" -name '*.mp4' | wc -l)"
+[ -f "${OUT}/nimbus-perf.json" ] && cat "${OUT}/nimbus-perf.json" || echo "[nimbus] no perf report found"
+# Never fail the job on artifact collection alone; the test logs carry failures.
+exit 0
