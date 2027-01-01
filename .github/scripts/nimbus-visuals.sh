@@ -150,7 +150,12 @@ note "[nimbus] MP4 files: $(find "${OUT}" -name '*.mp4' | wc -l)"
 # run the same capture classes and publish their PNGs as
 # evorez-vault-nimbus-screenshots-shard-<n> (the merge job collects both).
 PNG_COUNT=$(find "${OUT}" -name '*.png' | wc -l)
-APPDIR_LIST="$(timeout 60 adb shell "run-as ${PKG} ls /storage/emulated/0/Android/data/${PKG}/files/nimbus-shots 2>&1" | tr '\n' ' ' | cut -c1-300)"
+# Surface the capture's JUnit results and the app's own directory listing for
+# the annotation step (those are what tell us whether the PNGs were written).
+for xml in $(find "${OUT}/reports" -name 'TEST-*.xml' 2>/dev/null | sort); do
+  note "[nimbus] $(basename "$xml"): $(grep -o 'tests="[0-9]*"\|failures="[0-9]*"\|errors="[0-9]*"\|skipped="[0-9]*"' "$xml" | head -4 | tr '\n' ' ')"
+done
+APPDIR_LIST="$(timeout 60 adb shell "run-as ${PKG} ls -la /storage/emulated/0/Android/data/${PKG}/files/nimbus-shots 2>&1" | tr '\n' ' ' | cut -c1-400)"
 note "[nimbus] app dir listing: ${APPDIR_LIST}"
 note "[nimbus] collected ${PNG_COUNT} PNG(s) in this job"
 if [ "${PNG_COUNT}" -eq 0 ]; then

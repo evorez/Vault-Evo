@@ -57,14 +57,18 @@ def main(root):
         text = open(perf, errors="replace").read()
         for i in range(0, len(text), 400):
             print("::notice title=nimbus-perf-%02d::%s" % (i // 400, esc(text[i:i + 400])))
-    for name in ("nimbus-diag.txt",):
-        diag = os.path.join(os.path.dirname(os.path.abspath(root)) or ".", name)
-        if not os.path.exists(diag):
-            diag = os.path.join(root, name)
-        if os.path.exists(diag):
-            lines = [l.rstrip() for l in open(diag, errors="replace") if l.strip()]
-            for l in lines[-40:]:
-                print("::notice title=nimbus-diag::%s" % esc(l)[:300])
+    # Collector diagnostics: nimbus-diag.txt is written by the capture script,
+    # and any TEST-*.xml under nimbus-artifacts/reports is a gradle result.
+    diag = os.path.join(os.path.dirname(os.path.abspath(root)) or ".", "nimbus-diag.txt")
+    if not os.path.exists(diag):
+        diag = os.path.join(root, "nimbus-diag.txt")
+    if os.path.exists(diag):
+        lines = [l.rstrip() for l in open(diag, errors="replace") if l.strip()]
+        for l in lines[-40:]:
+            print("::notice title=nimbus-diag::%s" % esc(l)[:300])
+    print("::notice title=nimbus-tree::%s" % esc(" ".join(
+        sorted(os.path.relpath(os.path.join(dp, f), root)
+               for dp, _d, fs in os.walk(root) for f in fs)))[:900])
 
 
 if __name__ == "__main__":
