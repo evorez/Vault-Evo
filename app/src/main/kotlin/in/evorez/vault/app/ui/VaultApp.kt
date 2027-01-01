@@ -500,6 +500,16 @@ open class VaultApp : Activity() {
         `in`.evorez.vault.app.credentials.SessionKeyCache.publish(vault.id, keys)
         startTicker()
         render { showShell(it) }
+        // Motion 30 — the lock screen fades through into the vault: the shell
+        // arrives at full opacity while a veil of the lock screen's own
+        // background dissolves over it.
+        if (!Motion.reduceMotion) {
+            val veil = View(this).apply { setBackgroundColor(Ui.Colors.background) }
+            host?.overlay?.addView(veil, android.widget.FrameLayout.LayoutParams(-1, -1))
+            veil.alpha = 1f
+            veil.animate().alpha(0f).setDuration(380L).setInterpolator(Motion.easeOut)
+                .withEndAction { if (veil.parent === host?.overlay) host?.overlay?.removeView(veil) }.start()
+        }
     }
 
     fun lock() {

@@ -45,7 +45,11 @@ fun VaultApp.copySecret(label: String, value: String) {
     cm?.setPrimaryClip(ClipData.newPlainText(label, value))
     clipboardGuard.copy()
     record(AuditLog.Event.PASSWORD_COPIED, label)
-    toast("Copied — clears in ${clipboardGuard.clearAfterMillis / 1000}s")
+    val secs = clipboardGuard.clearAfterMillis / 1000
+    toast("Copied — clears in ${secs}s")
+    // Motion 28/29: a NIMBUS confirmation pill slides in over the content and
+    // counts the clipboard guard down while the secret is armed.
+    overlayLayer()?.presentCountdownPill("Copied", secs.toInt())
     // Schedule the wipe.
     android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
         if (clipboardGuard.shouldClear()) {

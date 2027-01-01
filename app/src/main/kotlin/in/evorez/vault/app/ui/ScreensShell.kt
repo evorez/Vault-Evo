@@ -98,6 +98,7 @@ fun VaultApp.showShell(frame: FrameLayout) {
         layoutParams = FrameLayout.LayoutParams(-1, -1)
         isClickable = false
     }
+    shellFab = fab
     val fabLp = FrameLayout.LayoutParams(Ui.dp(this, 58f), Ui.dp(this, 58f), Gravity.END or Gravity.BOTTOM).apply {
         marginEnd = Ui.dp(app, 20f)
         bottomMargin = Ui.dp(app, 100f)
@@ -169,6 +170,23 @@ fun VaultApp.showShell(frame: FrameLayout) {
 
 /** Set by the shell so tab-level refreshes don't rebuild the navigation. */
 var tabRenderer: () -> Unit = {}
+
+/** The live "+" FAB, so sheets can expand out of it and rotate it while open. */
+var shellFab: android.view.View? = null
+
+/**
+ * Motion 46 — while a sheet is open the FAB rotates 45 degrees ("+" becomes a
+ * close glyph in place); closing it rotates back.  Purely visual: the label
+ * stays exactly "+" for TalkBack and the device suite.
+ */
+fun rotateFab(open: Boolean) {
+    val fab = shellFab ?: return
+    val target = if (open) 45f else 0f
+    if (Motion.reduceMotion) { fab.rotation = target; return }
+    fab.animate().cancel()
+    fab.animate().rotation(target).setDuration(if (open) 240L else 200L)
+        .setInterpolator(if (open) Motion.easeOutBack else Motion.easeOut).start()
+}
 
 /** Pull-to-refresh equivalent: re-render the current tab in place. */
 fun VaultApp.refreshTab() {
@@ -361,7 +379,9 @@ fun VaultApp.renderHomeInto(col: LinearLayout) {
     if (favourites.isNotEmpty()) {
         col.addView(Text.label(this, "Favourites"))
         col.addView(spacer(8f))
-        for (item in favourites.take(5)) col.addView(itemRow(item))
+        val favRows = favourites.take(5).map { itemRow(it) }
+        favRows.forEach { col.addView(it) }
+        staggerRows(favRows)
         col.addView(spacer(14f))
     }
     val recent = vault.active().sortedByDescending { it.modifiedAt }.take(6)
@@ -374,7 +394,9 @@ fun VaultApp.renderHomeInto(col: LinearLayout) {
             card.addView(Text.body(this, "Tap + to add your first login or note.", 13f))
         })
     } else {
-        for (item in recent) col.addView(itemRow(item))
+        val recentRows = recent.map { itemRow(it) }
+        recentRows.forEach { col.addView(it) }
+        staggerRows(recentRows)
     }
 }
 
@@ -396,6 +418,7 @@ fun VaultApp.itemRow(item: VaultItem): View {
         gravity = Gravity.CENTER_VERTICAL
         setPadding(Ui.dp(app, 12f), Ui.dp(app, 10f), Ui.dp(app, 12f), Ui.dp(app, 10f))
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Ui.dp(app, 8f) }
+        press()
         setOnClickListener { render { showItemEditor(it, item.id) } }
         // Long-press: a NIMBUS context menu for the common row actions.
         setOnLongClickListener {
@@ -585,16 +608,35 @@ fun VaultApp.renderVaultInto(col: LinearLayout) {
         col.addView(Text.label(this, "${items.size} item${if (items.size == 1) "" else "s"}"))
         col.addView(spacer(8f))
         // Rows enter with a short stagger, capped so a long list never feels slow.
-        for ((index, item) in items.withIndex()) {
-            val row = itemRow(item)
-            col.addView(row)
-            if (!Motion.reduceMotion && index < 8) {
-                row.alpha = 0f
-                row.translationY = Ui.dp(this, 10f).toFloat()
-                row.animate().alpha(1f).translationY(0f)
-                    .setStartDelay((index * 28L))
-                    .setDuration(240L).setInterpolator(Motion.easeOut).start()
+        val rows = items.map { itemRow(it) }
+        rows.forEach { col.addView(it) }
+        staggerRows(rows)
+    }
+}
+
+/**
+ * Motion 24 — list rows enter with a staggered rise, capped at the first 8 rows
+ * so a long list never feels slow.  Each row is shifted down 10dp and faded in
+ * with a 28ms cascade; honouring reduce-motion skips the whole cascade.
+ */
+fun staggerRows(rows: List<View>, baseDelay: Long = 24L, maxStaggered: Int = 8) {
+    if (Motion.reduceMotion) return
+    val shift = rows.firstOrNull()?.let { Ui.dp(it.context, 10f).toFloat() } ?: 0f
+    rows.forEachIndexed { index, row ->
+        if (index >= maxStaggered) return@forEachIndexed
+        row.alpha = 0f
+        row.translationY = shift
+        row.postDelayed({
+            if (row.isAttachedToWindow) {
+                Motion.spring(0f, 1f, config = Motion.Spring.SNAPPY, onUpdate = { p ->
+                    val f = p.coerceIn(0f, 1f)
+                    row.alpha = f
+                    row.translationY = shift * (1f - f)
+                })
+            } else {
+                row.alpha = 1f
+                row.translationY = 0f
             }
-        }
+        }, baseDelay * index)
     }
 }

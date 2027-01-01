@@ -13,6 +13,8 @@ import `in`.evorez.vault.app.security.AndroidCrypto
 import `in`.evorez.vault.app.ui.design.Icon
 import `in`.evorez.vault.app.ui.design.nimbusActionRow
 import `in`.evorez.vault.app.ui.design.nimbusBackButton
+import `in`.evorez.vault.app.ui.design.Motion
+import `in`.evorez.vault.app.ui.design.NimbusMeter
 import `in`.evorez.vault.app.ui.design.nimbusScroll
 import `in`.evorez.vault.core.audit.AuditLog
 import `in`.evorez.vault.core.backup.BackupDoctor
@@ -151,12 +153,32 @@ fun VaultApp.showBackupDoctor(frame: FrameLayout) {
                 BackupDoctor.Status.SKIPPED -> Ui.Colors.warning
                 BackupDoctor.Status.NOT_REACHED -> Ui.Colors.textTertiary
             }
-            reportHolder.addView(card(LinearLayout(this).apply {
+            val stageCard = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(Text.title(app, "${stage.stage.number}. ${stage.stage.label}", 14f, color))
                 addView(spacer(4f))
                 addView(Text.body(app, stage.detail, 12.5f))
-            }).also { it.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Ui.dp(app, 8f) } })
+            }
+            // Motion 39 — each stage settles its own progress bar as the
+            // report lands, staggered by stage number so the chain reads as a
+            // sequence of checkpoints rather than five identical cards.
+            val fraction = when (stage.status) {
+                BackupDoctor.Status.PASS -> 1f
+                BackupDoctor.Status.FAIL -> 0.55f
+                BackupDoctor.Status.SKIPPED -> 0.28f
+                BackupDoctor.Status.NOT_REACHED -> 0.08f
+            }
+            val bar = NimbusMeter(this, color, color)
+            stageCard.addView(spacer(10f))
+            stageCard.addView(bar, LinearLayout.LayoutParams(-1, Ui.dp(app, 5f)))
+            val cardView = card(stageCard)
+            cardView.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Ui.dp(app, 8f) }
+            reportHolder.addView(cardView)
+            if (Motion.reduceMotion) {
+                bar.animateTo(fraction)
+            } else {
+                bar.postDelayed({ bar.animateTo(fraction) }, 90L * (stage.stage.number - 1).coerceAtLeast(0))
+            }
         }
         if (report.findings.isNotEmpty()) {
             reportHolder.addView(Text.label(this, "Findings", Ui.Colors.warning))

@@ -390,9 +390,13 @@ fun VaultApp.renderSettingsInto(col: LinearLayout) {
     col.addView(NimbusSegmented(this, themes, currentIndex) { index ->
         val mode = modes[index]
         if (mode != Ui.Colors.mode) {
+            val previous = Ui.Colors.accent
             Ui.Colors.mode = mode
             AndroidCrypto.themeMode = mode
             `in`.evorez.vault.app.ui.design.SafeArea.applyBarIcons(app)
+            // Motion 43: crossfade into the new theme through a wash of the
+            // accent that was on screen a moment ago.
+            overlayLayer()?.rippleFromChange(previous)
             goHome(4)
         }
     }, LinearLayout.LayoutParams(-1, -2))
@@ -421,8 +425,11 @@ fun VaultApp.renderSettingsInto(col: LinearLayout) {
             contentDescription = pair.first
             `in`.evorez.vault.app.ui.design.PressFeedback.attach(this, 0.90f)
             setOnClickListener {
+                val previous = Ui.Colors.accent
                 Ui.Colors.accent = pair.second
                 AndroidCrypto.accentIndex = i
+                // Motion 44: the accent change ripples through the controls.
+                overlayLayer()?.rippleFromChange(previous)
                 goHome(4)
             }
         }

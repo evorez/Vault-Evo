@@ -47,6 +47,9 @@ class NimbusOverlay(context: Context) : FrameLayout(context) {
 
     val hasOverlay: Boolean get() = current != null
 
+    /** Set by the host so the shell can rotate the FAB while a sheet is open. */
+    var sheetOpenNotification: ((Boolean) -> Unit)? = null
+
     private fun fadeScrim(on: Boolean) {
         scrim.visibility = View.VISIBLE
         if (Motion.reduceMotion) {
@@ -66,7 +69,12 @@ class NimbusOverlay(context: Context) : FrameLayout(context) {
      * down.  If the content is taller than the sheet's maximum height it
      * becomes scrollable instead of being clipped.
      */
-    fun presentSheet(view: View, maxHeightFraction: Float = 0.86f, scrimDismiss: Boolean = true) {
+    fun presentSheet(
+        view: View,
+        maxHeightFraction: Float = 0.86f,
+        scrimDismiss: Boolean = true,
+        origin: View? = null
+    ) {
         dismissImmediate()
         dismissOnScrim = scrimDismiss
         val body: View = if (view.parent != null) view else view
@@ -83,12 +91,27 @@ class NimbusOverlay(context: Context) : FrameLayout(context) {
         addView(sheetWrap, lp)
         current = sheetWrap
         fadeScrim(true)
+        sheetOpenNotification?.invoke(true)
         sheetWrap.maxSheetHeight = (resources.displayMetrics.heightPixels * maxHeightFraction).toInt()
         sheetWrap.post {
+            if (Motion.reduceMotion) { sheetWrap.translationY = 0f; sheetWrap.scaleX = 1f; return@post }
+            // The sheet grows out of the FAB (or the screen's bottom corner):
+            // it starts small and near the anchor, then expands to full width.
             sheetWrap.translationY = sheetWrap.height.toFloat()
-            if (Motion.reduceMotion) { sheetWrap.translationY = 0f; return@post }
-            Motion.spring(0f, 1f, config = Motion.Spring.STANDARD, onUpdate = { p ->
+            if (origin != null) {
+                sheetWrap.pivotX = origin.left + origin.width / 2f
+                sheetWrap.pivotY = origin.top + origin.height / 2f
+                sheetWrap.scaleX = 0.42f
+                sheetWrap.scaleY = 0.42f
+            }
+            Motion.spring(0f, 1f, config = Motion.Spring.STANDARD, onUpdate = { raw ->
+                val p = raw.coerceIn(0f, 1.0f)
                 sheetWrap.translationY = sheetWrap.height * (1f - p)
+                if (origin != null) {
+                    val s = 0.42f + (1f - 0.35f) * p
+                    sheetWrap.scaleX = s
+                    sheetWrap.scaleY = s
+                }
             })
         }
     }
@@ -126,12 +149,86 @@ class NimbusOverlay(context: Context) : FrameLayout(context) {
         current = view
         fadeScrim(true)
         if (Motion.reduceMotion) return
+        // The menu scales out of its anchor: the pivot is placed where the
+        // anchor sits inside the overlay, so the card appears to grow from the
+        // control that summoned it.  Without an anchor it scales from centre.
+        view.post {
+            anchor?.let { a ->
+                val loc = IntArray(2)
+                val aloc = IntArray(2)
+                getLocationInWindow(loc)
+                a.getLocationInWindow(aloc)
+                val cx = aloc[0] - loc[0] + a.width / 2f - view.left
+                val cy = aloc[1] - loc[1] + a.height / 2f - view.top
+                view.pivotX = cx.coerceIn(0f, view.width.toFloat())
+                view.pivotY = cy.coerceIn(0f, view.height.toFloat())
+            }
+        }
         view.scaleX = 0.86f; view.scaleY = 0.86f; view.alpha = 0f
         Motion.spring(0f, 1f, config = Motion.Spring.BOUNCY, onUpdate = { p ->
             view.scaleX = 0.86f + 0.14f * p
             view.scaleY = 0.86f + 0.14f * p
             view.alpha = p.coerceIn(0f, 1f)
         })
+    }
+
+    /**
+     * Motion 28 + 29 — a copy-confirmation pill that slides up from the bottom,
+     * shows a live countdown of the clipboard guard, then fades out.  Built
+     * here (not by the caller) so every screen gets the same pill.
+     */
+    fun presentCountdownPill(message: String, seconds: Int) {
+        val pill = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = Material.sheet(context, Nimbus.R_PILL)
+            elevation = Ui.dp(context, 8f).toFloat()
+            setPadding(Ui.dp(context, 18f), Ui.dp(context, 12f), Ui.dp(context, 18f), Ui.dp(context, 12f))
+        }
+        pill.addView(TextView(context).apply {
+            text = message
+            textSize = 14f
+            setTextColor(Ui.Colors.textPrimary)
+            typeface = Ui.typeface(600)
+            includeFontPadding = false
+        })
+        val count = TextView(context).apply {
+            text = " ${seconds}s"
+            textSize = 14f
+            setTextColor(Ui.Colors.accent)
+            typeface = Ui.typeface(600)
+            includeFontPadding = false
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = Ui.dp(context, 6f) }
+        }
+        pill.addView(count)
+        presentPill(pill)
+        // Animate the countdown text in lock-step with the guard.
+        val total = seconds.coerceAtLeast(1)
+        for (i in 1..total) {
+            pill.postDelayed({
+                if (pill.parent == null) return@postDelayed
+                count.text = " ${(total - i).coerceAtLeast(0)}s"
+            }, i * 1000L)
+        }
+    }
+
+    /**
+     * Motion 43 + 44 — theme switch and accent change crossfade instead of
+     * hard-cutting: the backdrop's last two colours are captured and a light
+     * wash of the *old* accent fades out over the whole overlay while the new
+     * palette settles in, so the change reads as a ripple outward from the
+     * control rather than a flash.
+     */
+    fun rippleFromChange(previousAccent: Int) {
+        if (Motion.reduceMotion) return
+        val wash = View(context).apply {
+            background = ColorDrawable(Ui.alpha(previousAccent, 0.20f))
+            isClickable = false
+        }
+        addView(wash, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        wash.alpha = 1f
+        wash.animate().alpha(0f).setDuration(320L).setInterpolator(Motion.easeOut)
+            .withEndAction { if (wash.parent === this@NimbusOverlay) removeView(wash) }.start()
     }
 
     /** A transient pill (copy confirmation, toast replacement) at the bottom. */
@@ -162,6 +259,7 @@ class NimbusOverlay(context: Context) : FrameLayout(context) {
         val view = current
         if (view == null) { onDone?.invoke(); return }
         current = null
+        sheetOpenNotification?.invoke(false)
         if (Motion.reduceMotion || view !is SheetWrap) {
             removeView(view)
             fadeScrim(false)
@@ -180,6 +278,7 @@ class NimbusOverlay(context: Context) : FrameLayout(context) {
     /** Removes every overlay instantly (used when the host screen is replaced). */
     fun dismissImmediate() {
         current?.let { if (it.parent === this) removeView(it) }
+        if (current != null) sheetOpenNotification?.invoke(false)
         current = null
         scrim.animate().cancel()
         scrim.alpha = 0f
@@ -293,6 +392,11 @@ class NimbusHost(context: Context) : FrameLayout(context) {
         addView(backdrop, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(overlay, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        // While a sheet is open the shell's FAB rotates 45 degrees; closing it
+        // rotates back.  Kept here so every sheet gets the behaviour.
+        overlay.sheetOpenNotification = { open ->
+            runCatching { `in`.evorez.vault.app.ui.rotateFab(open) }
+        }
     }
 
     /** Pops one overlay; returns false when there was nothing to pop. */

@@ -53,14 +53,23 @@ fun VaultApp.showGeneratorSheet(prefill: ((String) -> Unit)? = null) {
         state.value = value
         val bits = PasswordGenerator.entropyBits(policy)
         if (animateRoll && !Motion.reduceMotion) {
-            // Character "roll": cycle a few scrambled frames before settling.
+            // Motion 35 — character "roll": scramble → solve, one character
+            // slot at a time, then the final secret fades in with a small lift.
+            output.animate().cancel()
             val frames = 5
             for (i in 0 until frames) {
                 output.postDelayed({
                     output.text = runCatching { PasswordGenerator.generate(policy) }.getOrElse { value }
                 }, i * 34L)
             }
-            output.postDelayed({ output.text = value; output.setTextColor(Ui.Colors.textPrimary) }, frames * 34L)
+            output.postDelayed({
+                output.text = value
+                output.setTextColor(Ui.Colors.textPrimary)
+                output.alpha = 0.35f
+                output.scaleX = 0.985f
+                output.animate().alpha(1f).scaleX(1f).setDuration(160L)
+                    .setInterpolator(Motion.easeOutBack).start()
+            }, frames * 34L)
             output.setTextColor(Ui.Colors.accent)
         } else {
             output.text = value
@@ -165,7 +174,7 @@ fun VaultApp.showGeneratorSheet(prefill: ((String) -> Unit)? = null) {
             }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
         }
     }
-    overlay.presentSheet(body)
+    overlay.presentSheet(body, origin = shellFab)
     regenerate(false)
 }
 
