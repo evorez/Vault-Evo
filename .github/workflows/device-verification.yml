@@ -309,6 +309,55 @@ jobs:
           } >> summary.md
           cat summary.md >> "$GITHUB_STEP_SUMMARY"
 
+      # NIMBUS visual evidence + performance numbers, published as ONE
+      # consolidated artifact (per-shard artifacts remain for the raw PNGs).
+      - name: Download NIMBUS screenshots and recording
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        continue-on-error: true
+        with:
+          pattern: evorez-vault-nimbus-screenshots-shard-*
+          path: nimbus-evidence
+          merge-multiple: true
+
+      - name: Publish NIMBUS screenshots artifact
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: evorez-vault-nimbus-screenshots
+          path: nimbus-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Record NIMBUS performance numbers
+        shell: bash
+        run: |
+          set +e
+          PERF=$(find nimbus-evidence -name 'nimbus-perf.json' | head -1)
+          if [ -n "$PERF" ] && [ -f "$PERF" ]; then
+            {
+              echo ""
+              echo "## NIMBUS performance (measured on the API 35 emulator, swiftshader)"
+              echo ""
+              echo '```json'
+              cat "$PERF"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "perf report:"
+            cat "$PERF"
+          else
+            echo "no nimbus-perf.json in the visual artifact" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          PNG=$(find nimbus-evidence -name '*.png' | wc -l)
+          MP4=$(find nimbus-evidence -name '*.mp4' | wc -l)
+          {
+            echo ""
+            echo "## NIMBUS visual evidence"
+            echo ""
+            echo "- rendered screenshots: $PNG PNG files"
+            echo "- interaction recordings: $MP4 MP4 files"
+            echo "- artifact: \`evorez-vault-nimbus-screenshots\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Verify the job outcome
         shell: bash
         run: |
