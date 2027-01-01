@@ -306,14 +306,19 @@ fun VaultApp.renderHomeInto(col: LinearLayout) {
             this.icon = icon; tint = Ui.Colors.accent; weightDp = 2f
         }, LinearLayout.LayoutParams(Ui.dp(app, 20f), Ui.dp(app, 20f)))
         tile.addView(spacer(7f).let { v -> v.layoutParams = LinearLayout.LayoutParams(1, Ui.dp(app, 6f)); v })
-        tile.addView(Text.title(this, label, 11.5f, Ui.Colors.textSecondary).apply {
+        tile.addView(Text.title(this, label, 11f, Ui.Colors.textSecondary).apply {
             typeface = Ui.typeface(560); gravity = Gravity.CENTER; maxLines = 1
+            // Four tiles across a narrow phone: let the label shrink rather
+            // than clip ("Authenticator" must stay legible and exact).
+            if (android.os.Build.VERSION.SDK_INT >= 27) {
+                setAutoSizeTextTypeUniformWithConfiguration(8, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            }
         })
         quick.addView(tile)
     }
     quickAction(Icon.LOCK, "Lock") { lock() }
     quickAction(Icon.BACKUP, "Backup") { backupNow() }
-    quickAction(Icon.AUTHENTICATOR, "Codes") { render { showAuthenticator(it) } }
+    quickAction(Icon.AUTHENTICATOR, "Authenticator") { render { showAuthenticator(it) } }
     quickAction(Icon.GENERATOR, "Generate") { showGeneratorSheet() }
     col.addView(quick)
     col.addView(spacer(18f))
