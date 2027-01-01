@@ -13,6 +13,7 @@ import org.junit.runner.RunWith
 import `in`.evorez.vault.app.ui.Ui
 import `in`.evorez.vault.app.ui.VaultApp
 import `in`.evorez.vault.app.ui.showAuthenticator
+import `in`.evorez.vault.app.ui.showLock
 import `in`.evorez.vault.app.ui.showItemEditor
 import `in`.evorez.vault.core.model.LoginItem
 import `in`.evorez.vault.core.model.NoteItem
@@ -195,13 +196,13 @@ class VisualCaptureTest {
                     var scrolled = false
                     DeviceTestHarness.onMain {
                         val root = a.window.decorView
-                        val scrollers = ArrayList<android.view.View>()
+                        val scrollers = ArrayList<android.widget.ScrollView>()
                         fun walk(v: android.view.View) {
                             if (v is android.widget.ScrollView) scrollers += v
                             if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
                         }
                         walk(root)
-                        val target = scrollers.maxByOrNull { it.childCount }
+                        val target = scrollers.maxByOrNull { sc -> sc.getChildAt(0)?.let { (it as? android.view.ViewGroup)?.childCount ?: 0 } ?: 0 }
                         if (target != null && target.canScrollVertically(1)) {
                             target.scrollTo(0, Int.MAX_VALUE)
                             scrolled = true
