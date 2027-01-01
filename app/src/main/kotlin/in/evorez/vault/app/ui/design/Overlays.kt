@@ -1,0 +1,299 @@
+package `in`.evorez.vault.app.ui.design
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.drawable.ColorDrawable
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import `in`.evorez.vault.app.ui.Nimbus
+import `in`.evorez.vault.app.ui.Text
+import `in`.evorez.vault.app.ui.Ui
+import `in`.evorez.vault.app.ui.alpha
+import `in`.evorez.vault.app.ui.press
+
+/**
+ * NIMBUS overlay layer: the presentation context that sits above a screen's
+ * content (but below the system bars' insets) and hosts sheets, dialogs,
+ * context menus and transient pills.
+ *
+ * A screen root is a [NimbusHost]: a FrameLayout whose first child is the
+ * screen content and whose second child is always this layer.  Overlays are
+ * added/removed here, so a screen's own view tree is never touched by a
+ * presentation and a lock/render tears everything down with the host.
+ */
+class NimbusOverlay(context: Context) : FrameLayout(context) {
+
+    private val scrim = View(context).apply {
+        background = ColorDrawable(Ui.Colors.scrim)
+        alpha = 0f
+        visibility = GONE
+        isClickable = true
+    }
+    private var current: View? = null
+    private var dismissOnScrim = true
+
+    init {
+        addView(scrim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        scrim.setOnClickListener { if (dismissOnScrim) dismiss() }
+    }
+
+    val hasOverlay: Boolean get() = current != null
+
+    private fun fadeScrim(on: Boolean) {
+        scrim.visibility = View.VISIBLE
+        if (Motion.reduceMotion) {
+            scrim.alpha = if (on) 1f else 0f
+            if (!on) scrim.visibility = GONE
+            return
+        }
+        scrim.animate().cancel()
+        scrim.animate().alpha(if (on) 1f else 0f).setDuration(if (on) 260L else 180L)
+            .setInterpolator(Motion.easeOut)
+            .withEndAction { if (!on) scrim.visibility = GONE }
+            .start()
+    }
+
+    /** Presents [view] as a bottom sheet; [view] slides up and can be dragged down. */
+    fun presentSheet(view: View, maxHeightFraction: Float = 0.86f, scrimDismiss: Boolean = true) {
+        dismissImmediate()
+        dismissOnScrim = scrimDismiss
+        val sheetWrap = SheetWrap(context).apply {
+            addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        }
+        val lp = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
+        addView(sheetWrap, lp)
+        current = sheetWrap
+        fadeScrim(true)
+        sheetWrap.maxSheetHeight = (resources.displayMetrics.heightPixels * maxHeightFraction).toInt()
+        sheetWrap.post {
+            sheetWrap.translationY = sheetWrap.height.toFloat()
+            if (Motion.reduceMotion) { sheetWrap.translationY = 0f; return@post }
+            Motion.spring(0f, 1f, config = Motion.Spring.STANDARD, onUpdate = { p ->
+                sheetWrap.translationY = sheetWrap.height * (1f - p)
+            })
+        }
+    }
+
+    /** Presents [view] as a centred dialog that springs up from 0.94. */
+    fun presentDialog(view: View, scrimDismiss: Boolean = true, widthFraction: Float = 0.88f) {
+        dismissImmediate()
+        dismissOnScrim = scrimDismiss
+        val wrap = FrameLayout(context).apply {
+            addView(view)
+        }
+        val lp = LayoutParams(
+            (resources.displayMetrics.widthPixels * widthFraction).toInt(),
+            LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER
+        )
+        addView(wrap, lp)
+        current = wrap
+        fadeScrim(true)
+        if (Motion.reduceMotion) return
+        wrap.scaleX = 0.94f; wrap.scaleY = 0.94f; wrap.alpha = 0f
+        Motion.spring(0f, 1f, config = Motion.Spring.BOUNCY, onUpdate = { p ->
+            wrap.scaleX = 0.94f + 0.06f * p
+            wrap.scaleY = 0.94f + 0.06f * p
+            wrap.alpha = p.coerceIn(0f, 1f)
+        })
+    }
+
+    /** Presents [view] anchored near the bottom-start, as a context menu. */
+    fun presentMenu(view: View, anchor: View? = null) {
+        dismissImmediate()
+        dismissOnScrim = true
+        val lp = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER)
+        addView(view, lp)
+        current = view
+        fadeScrim(true)
+        if (Motion.reduceMotion) return
+        view.scaleX = 0.86f; view.scaleY = 0.86f; view.alpha = 0f
+        Motion.spring(0f, 1f, config = Motion.Spring.BOUNCY, onUpdate = { p ->
+            view.scaleX = 0.86f + 0.14f * p
+            view.scaleY = 0.86f + 0.14f * p
+            view.alpha = p.coerceIn(0f, 1f)
+        })
+    }
+
+    /** A transient pill (copy confirmation, toast replacement) at the bottom. */
+    fun presentPill(view: View) {
+        val lp = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+        lp.bottomMargin = Ui.dp(context, 108f)
+        addView(view, lp)
+        if (Motion.reduceMotion) {
+            postDelayed({ if (view.parent === this) removeView(view) }, 1800L)
+            return
+        }
+        view.translationY = Ui.dp(context, 24f).toFloat()
+        view.alpha = 0f
+        Motion.spring(0f, 1f, config = Motion.Spring.SNAPPY, onUpdate = { p ->
+            view.translationY = Ui.dp(context, 24f) * (1f - p)
+            view.alpha = p.coerceIn(0f, 1f)
+        })
+        postDelayed({
+            if (view.parent !== this) return@postDelayed
+            view.animate().alpha(0f).translationY(Ui.dp(context, 16f).toFloat())
+                .setDuration(180L).setInterpolator(Motion.easeOut)
+                .withEndAction { if (view.parent === this) removeView(view) }.start()
+        }, 1700L)
+    }
+
+    /** Dismisses whatever is presented, playing the reverse motion. */
+    fun dismiss(onDone: (() -> Unit)? = null) {
+        val view = current
+        if (view == null) { onDone?.invoke(); return }
+        current = null
+        if (Motion.reduceMotion || view !is SheetWrap) {
+            removeView(view)
+            fadeScrim(false)
+            onDone?.invoke()
+            return
+        }
+        view.animate().translationY(view.height.toFloat()).setDuration(180L)
+            .setInterpolator(Motion.easeOut)
+            .withEndAction {
+                removeView(view)
+                fadeScrim(false)
+                onDone?.invoke()
+            }.start()
+    }
+
+    /** Removes every overlay instantly (used when the host screen is replaced). */
+    fun dismissImmediate() {
+        current?.let { if (it.parent === this) removeView(it) }
+        current = null
+        scrim.animate().cancel()
+        scrim.alpha = 0f
+        scrim.visibility = View.GONE
+    }
+
+    private inner class SheetWrap(c: Context) : FrameLayout(c) {
+        var maxSheetHeight = Int.MAX_VALUE
+        private val dragHandle = View(c).apply {
+            background = NimbusShapeDrawable(Ui.alpha(Ui.Colors.textPrimary, 0.28f), 2f)
+            layoutParams = LayoutParams(Ui.dp(c, 38f), Ui.dp(c, 5f), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = Ui.dp(c, 9f)
+            }
+        }
+        private var downY = 0f
+        private var dragging = false
+
+        init {
+            background = Material.sheet(c, Nimbus.R_SHEET)
+            clipToOutline = false
+            // The drag handle sits above the sheet content.
+            addView(dragHandle)
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val h = MeasureSpec.makeMeasureSpec(maxSheetHeight, MeasureSpec.AT_MOST)
+            super.onMeasure(widthMeasureSpec, h)
+        }
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downY = event.y
+                    dragging = event.y < Ui.dp(context, 44f)
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (dragging) {
+                        translationY = maxOf(0f, event.y - downY)
+                    }
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (dragging) {
+                        if (translationY > height * 0.28f) {
+                            (parent as? NimbusOverlay)?.dismiss()
+                        } else {
+                            Motion.spring(translationY, 0f, config = Motion.Spring.SNAPPY, onUpdate = { translationY = it })
+                        }
+                    }
+                    dragging = false
+                    return true
+                }
+            }
+            return super.onTouchEvent(event)
+        }
+    }
+}
+
+/** A rounded-rect drawable that paints in one colour at a given dp radius. */
+class NimbusShapeDrawable(private val color: Int, private val radiusDp: Float) : android.graphics.drawable.Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rect = RectF()
+    override fun draw(canvas: Canvas) {
+        rect.set(bounds)
+        paint.color = color
+        canvas.drawRoundRect(rect, radiusDp * 3f, radiusDp * 3f, paint)
+    }
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+    override fun setColorFilter(cf: android.graphics.ColorFilter?) { paint.colorFilter = cf }
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+}
+
+/** The NIMBUS overlay layer of the screen currently hosted by [app]. */
+fun overlayOf(app: `in`.evorez.vault.app.ui.VaultApp): NimbusOverlay? = app.overlayLayer()
+
+/**
+ * The NIMBUS host: the aurora backdrop, the screen content and the overlay
+ * layer stacked in one subtree.
+ *
+ * `content` is what [VaultApp.render] clears and rebuilds; the backdrop and
+ * the overlay layer belong to the host and survive a screen change, so the
+ * aurora never flickers and an open sheet is dismissed cleanly by the next
+ * render rather than being orphaned.
+ */
+class NimbusHost(context: Context) : FrameLayout(context) {
+
+    val backdrop = AuroraView(context)
+    val content = FrameLayout(context)
+    val overlay = NimbusOverlay(context)
+
+    init {
+        setBackgroundColor(Ui.Colors.background)
+        addView(backdrop, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(overlay, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    /** Pops one overlay; returns false when there was nothing to pop. */
+    fun handleBack(): Boolean {
+        if (!overlay.hasOverlay) return false
+        overlay.dismiss()
+        return true
+    }
+}
+
+/** The standard bottom-sheet body: a title, optional subtitle and content. */
+fun nimbusSheetBody(context: Context, title: String, subtitle: String? = null, block: (LinearLayout) -> Unit): LinearLayout =
+    LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(Ui.dp(context, 20f), Ui.dp(context, 30f), Ui.dp(context, 20f), Ui.dp(context, 24f))
+        addView(Text.title(context, title, 22f))
+        subtitle?.let {
+            addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, Ui.dp(context, 4f)) })
+            addView(Text.body(context, it, 13f, Ui.Colors.textTertiary))
+        }
+        addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, Ui.dp(context, 14f)) })
+        block(this)
+    }
+
+/** A scrollable sheet body when the content can exceed the sheet height. */
+fun nimbusScrollableSheet(context: Context, build: () -> View): ScrollView =
+    ScrollView(context).apply {
+        isFillViewport = false
+        isVerticalScrollBarEnabled = false
+        addView(build())
+    }

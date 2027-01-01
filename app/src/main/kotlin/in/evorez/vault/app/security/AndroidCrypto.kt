@@ -51,6 +51,8 @@ object AndroidCrypto {
     private const val KEY_ONBOARDED = "onboarded"
     private const val KEY_AUTOFILL = "autofill_enabled"
     private const val KEY_AUTOFILL_STRICT = "autofill_require_hardware"
+    private const val KEY_REDUCE_MOTION = "reduce_motion"
+    private const val KEY_GLASS_TIER = "glass_tier_override"
 
     fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -278,6 +280,16 @@ object AndroidCrypto {
     fun setAutofillRequireHardwareBacked(context: Context, strict: Boolean) {
         prefs(context).edit().putBoolean(KEY_AUTOFILL_STRICT, strict).commit()
     }
+
+    /** In-app reduce-motion preference (also honours the system animation scale). */
+    var reduceMotion: Boolean
+        get() = prefsHolder?.getBoolean(KEY_REDUCE_MOTION, false) ?: false
+        set(value) { prefsHolder?.edit()?.putBoolean(KEY_REDUCE_MOTION, value)?.apply() }
+
+    /** 0 = auto, 1 = FULL, 2 = BALANCED, 3 = LITE. */
+    var glassTierOverride: Int
+        get() = prefsHolder?.getInt(KEY_GLASS_TIER, 0) ?: 0
+        set(value) { prefsHolder?.edit()?.putInt(KEY_GLASS_TIER, value)?.apply() }
 
     @Volatile
     private var prefsHolder: SharedPreferences? = null

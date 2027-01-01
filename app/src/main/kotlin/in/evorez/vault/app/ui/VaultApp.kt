@@ -26,6 +26,16 @@ import `in`.evorez.vault.core.format.VaultCodec
 import `in`.evorez.vault.core.model.Vault
 import `in`.evorez.vault.core.util.Bytes
 import `in`.evorez.vault.core.session.SessionManager
+import `in`.evorez.vault.app.ui.design.AuroraView
+import `in`.evorez.vault.app.ui.design.Material
+import `in`.evorez.vault.app.ui.design.Motion
+import `in`.evorez.vault.app.ui.Nimbus
+import `in`.evorez.vault.app.ui.design.NimbusCard
+import `in`.evorez.vault.app.ui.design.NimbusField
+import `in`.evorez.vault.app.ui.design.NimbusHost
+import `in`.evorez.vault.app.ui.design.OpticalTier
+import `in`.evorez.vault.app.ui.design.OpticalTiers
+import `in`.evorez.vault.app.ui.design.SafeArea
 
 /**
  * The one Activity of the app.
@@ -63,6 +73,15 @@ open class VaultApp : Activity() {
     private var ticker: Runnable? = null
     private val handler = Handler(Looper.getMainLooper())
 
+    /** NIMBUS backdrop + the host that carries the current screen. */
+    private var aurora: AuroraView? = null
+    private var host: NimbusHost? = null
+
+    /** Last screen painted before the current one, used for back transitions. */
+    private var previousScreen: ((FrameLayout) -> Unit)? = null
+    private var lastRenderedScreen: ((FrameLayout) -> Unit)? = null
+    private var goingBack: Boolean = false
+
     /** Current screen renderer. */
     private var screen: (FrameLayout) -> Unit = { showLock(it) }
 
@@ -94,10 +113,50 @@ open class VaultApp : Activity() {
             WindowManager.LayoutParams.FLAG_SECURE
         )
 
-        val frame = FrameLayout(this)
-        frame.setBackgroundColor(Ui.Colors.background)
-        root = frame
-        setContentView(frame)
+        // NIMBUS device profile: one cheap read decides the optical tier; the
+        // motion layer then honours the system animation scale.
+        val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        val memInfo = android.app.ActivityManager.MemoryInfo()
+        activityManager?.getMemoryInfo(memInfo)
+        `in`.evorez.vault.app.ui.design.Motion.preferenceReduce = AndroidCrypto.reduceMotion
+        OpticalTiers.override = AndroidCrypto.glassTierOverride
+        OpticalTiers.detect(
+            this,
+            totalRamBytes = memInfo.totalMem,
+            lowRam = activityManager?.isLowRamDevice == true,
+            apiLevel = Build.VERSION.SDK_INT
+        )
+        Motion.syncReduceMotion(this)
+
+        // Edge-to-edge: the aurora is painted behind the system bars; the
+        // screen content is inset so nothing important sits under a bar.
+        val container = FrameLayout(this).apply { setBackgroundColor(Ui.Colors.background) }
+        val hostView = NimbusHost(this)
+        container.addView(hostView, FrameLayout.LayoutParams(-1, -1))
+        // `root` is the content layer, inset from the system bars.  Every
+        // screen builds inside it, so the inset is applied once, here.
+        val contentRoot = hostView.content
+        contentRoot.layoutParams = FrameLayout.LayoutParams(-1, -1).apply {
+            topMargin = SafeArea.top
+            bottomMargin = SafeArea.bottom
+        }
+        root = contentRoot
+        host = hostView
+        aurora = hostView.backdrop
+        setContentView(container)
+
+        SafeArea.attach(this, container)
+        SafeArea.onChanged = {
+            // Insets changed (rotation, bar visibility): re-fit the content root
+            // only — the screen itself is left untouched.
+            val lp = contentRoot.layoutParams as FrameLayout.LayoutParams
+            if (lp.topMargin != SafeArea.top || lp.bottomMargin != SafeArea.bottom) {
+                lp.topMargin = SafeArea.top
+                lp.bottomMargin = SafeArea.bottom
+                contentRoot.layoutParams = lp
+            }
+        }
+        SafeArea.edgeToEdge(this)
 
         // Resume the last vault's lock screen when one exists, otherwise onboard.
         val summaries = store.summarise()
@@ -118,6 +177,7 @@ open class VaultApp : Activity() {
             runCatching { leave() }
         }
         super.onStop()
+        aurora?.setDrifting(false)
         if (session.onBackground()) {
             handleSessionLocked()
         }
@@ -129,6 +189,9 @@ open class VaultApp : Activity() {
      */
     override fun onResume() {
         super.onResume()
+        aurora?.setDrifting(true)
+        Motion.syncReduceMotion(this)
+        SafeArea.applyBarIcons(this)
         if (session.onForeground()) {
             handleSessionLocked()
             return
@@ -185,6 +248,21 @@ open class VaultApp : Activity() {
         return super.dispatchTouchEvent(ev)
     }
 
+    /**
+     * Back first closes a NIMBUS overlay (sheet, dialog, menu), then returns to
+     * the shell from a sub-screen, and only then falls through to the system
+     * (which finishes the Activity).
+     */
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (dismissOverlay()) return
+        if (session.state == SessionManager.State.UNLOCKED && vault != null && !isOnShell()) {
+            goHome()
+            return
+        }
+        super.onBackPressed()
+    }
+
     private fun startTicker() {
         stopTicker()
         val r = object : Runnable {
@@ -220,22 +298,78 @@ open class VaultApp : Activity() {
 
     // ------------------------------------------------------------ navigation
 
-    /** Replaces the whole screen. Always tears down any previous screen's resource. */
+    /** Pops a NIMBUS overlay (sheet/dialog/menu) if one is open. */
+    fun dismissOverlay(): Boolean = host?.handleBack() == true
+
+    /** The presentation layer a sheet/dialog should be added to. */
+    fun overlayLayer(): `in`.evorez.vault.app.ui.design.NimbusOverlay? = host?.overlay
+
+    /**
+     * Replaces the whole screen. Always tears down any previous screen's
+     * resource.  The new screen fades in; with [animate] false (or when motion
+     * is reduced) it appears instantly.
+     */
     fun render(block: (FrameLayout) -> Unit) {
+        renderScreen(block, true)
+    }
+
+    /** Internal renderer with the transition switch; `render { … }` uses the animated path. */
+    private fun renderScreen(block: (FrameLayout) -> Unit, animate: Boolean) {
         val frame = root ?: return
+        val fromOverlay = dismissOverlay()
+        // A shell keeps three persistent children (outer, scroller, flat slot);
+        // a tab refresh fills the flat slot, while a pushed screen replaces the
+        // scroller.  A sub-screen has none, so this clears everything.
+        while (frame.childCount > 3) frame.removeViewAt(3)
+        if (frame.childCount == 3) frame.removeViewAt(1)
         shellShown = false
         onTick = null
         onScreenLeave?.let { leave ->
             onScreenLeave = null
             runCatching { leave() }
         }
-        frame.removeAllViews()
+        if (lastRenderedScreen != null && lastRenderedScreen !== block && !goingBack) {
+            previousScreen = lastRenderedScreen
+        }
+        lastRenderedScreen = block
         screen = block
         block(frame)
+        if (animate && !fromOverlay) {
+            // A push slides in from the right a few dp and fades; a back
+            // transition slides from the left and fades.
+            val shift = Ui.dp(this, 14f) * if (goingBack) -1 else 1
+            if (!Motion.reduceMotion) {
+                frame.translationX = shift.toFloat()
+                frame.alpha = 0f
+                Motion.spring(0f, 1f, config = Motion.Spring.SNAPPY, onUpdate = { p ->
+                    frame.translationX = shift * (1f - p.coerceIn(0f, 1f))
+                    frame.alpha = p.coerceIn(0f, 1f)
+                })
+            }
+        }
+        goingBack = false
     }
 
     fun rerender() {
-        render(screen)
+        renderScreen(screen, false)
+    }
+
+    /**
+     * Back: closes an open overlay, otherwise returns to the previous screen
+     * (or the shell when the current screen is a sub-screen).  The screen
+     * itself never needs to know about the presentation layer.
+     */
+    fun goBack(fallback: (() -> Unit)? = null): Boolean {
+        if (dismissOverlay()) return true
+        val prev = previousScreen
+        if (prev != null && !isOnShell()) {
+            previousScreen = null
+            goingBack = true
+            renderScreen(prev, true)
+            return true
+        }
+        if (fallback != null) { fallback(); return true }
+        return false
     }
 
     /**
@@ -245,6 +379,7 @@ open class VaultApp : Activity() {
      */
     fun goHome(targetTab: Int = tab) {
         tab = targetTab
+        previousScreen = null
         render { showShell(it) }
     }
 
@@ -432,56 +567,33 @@ open class VaultApp : Activity() {
         gravity = Gravity.CENTER_VERTICAL
     }
 
-    fun field(hint: String, value: String = "", password: Boolean = false, multiline: Boolean = false): EditText =
-        EditText(this).apply {
-            this.hint = hint
+    /**
+     * A NIMBUS glass field.  It is still an [EditText] with the unchanged
+     * [hint]/value, so every existing editor and the device suite's hint-based
+     * lookup work exactly as before.
+     */
+    fun field(hint: String, value: String = "", password: Boolean = false, multiline: Boolean = false): NimbusField =
+        NimbusField(this, hint, multiline).apply {
             setText(value)
-            textSize = 15f
-            setTextColor(Ui.Colors.textPrimary)
-            setHintTextColor(Ui.Colors.textTertiary)
-            background = Ui.glass(this@VaultApp, 14f, 0x1AFFFFFF)
-            setPadding(Ui.dp(this@VaultApp, 14f), Ui.dp(this@VaultApp, 12f), Ui.dp(this@VaultApp, 14f), Ui.dp(this@VaultApp, 12f))
             if (password) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            if (multiline) {
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                minLines = 3
-                gravity = Gravity.TOP or Gravity.START
-            }
-            setSingleLine(!multiline)
         }
 
     fun primaryButton(text: String, onClick: () -> Unit): TextView =
-        TextView(this).apply {
-            this.text = text
-            gravity = Gravity.CENTER
-            textSize = 15.5f
-            setTextColor(0xFF101018.toInt())
-            typeface = Ui.typeface(Typeface.BOLD)
-            background = Ui.accentPill(this@VaultApp, 16f)
-            setPadding(Ui.dp(this@VaultApp, 18f), Ui.dp(this@VaultApp, 15f), Ui.dp(this@VaultApp, 18f), Ui.dp(this@VaultApp, 15f))
-            press()
-            setOnClickListener { onClick() }
-        }
+        `in`.evorez.vault.app.ui.design.nimbusPrimaryButton(this, text, onClick = onClick)
 
     fun secondaryButton(text: String, onClick: () -> Unit): TextView =
-        TextView(this).apply {
-            this.text = text
-            gravity = Gravity.CENTER
-            textSize = 14.5f
-            setTextColor(Ui.Colors.textPrimary)
-            background = Ui.glass(this@VaultApp, 16f)
-            setPadding(Ui.dp(this@VaultApp, 16f), Ui.dp(this@VaultApp, 13f), Ui.dp(this@VaultApp, 16f), Ui.dp(this@VaultApp, 13f))
-            press()
-            setOnClickListener { onClick() }
-        }
+        `in`.evorez.vault.app.ui.design.nimbusSecondaryButton(this, text, onClick = onClick)
 
     fun spacer(heightDp: Float = 12f): View = View(this).apply {
         layoutParams = LinearLayout.LayoutParams(1, Ui.dp(this@VaultApp, heightDp))
     }
 
-    fun card(child: View, radius: Float = 20f): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        background = Ui.glass(this@VaultApp, radius)
+    /**
+     * A NIMBUS glass card.  Still a LinearLayout wrapping [child], so layout
+     * code and the device suite's "clickable ancestor" lookup are unchanged;
+     * the glass body itself is painted by [NimbusCard].
+     */
+    fun card(child: View, radius: Float = Nimbus.R_CARD): LinearLayout = NimbusCard(this, radius).apply {
         setPadding(Ui.dp(this@VaultApp, 16f), Ui.dp(this@VaultApp, 14f), Ui.dp(this@VaultApp, 16f), Ui.dp(this@VaultApp, 14f))
         addView(child)
     }

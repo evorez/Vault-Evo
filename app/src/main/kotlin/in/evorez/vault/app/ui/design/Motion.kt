@@ -1,0 +1,224 @@
+package `in`.evorez.vault.app.ui.design
+
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.TimeInterpolator
+import android.animation.ValueAnimator
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import android.view.animation.PathInterpolator
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/**
+ * NIMBUS motion architecture.
+ *
+ * One place decides how everything moves:
+ *
+ *  - [Spring] is a damped harmonic oscillator solved analytically, so a drag
+ *    release can carry its real velocity into the snap instead of restarting
+ *    from zero.  Nothing here needs a physics library.
+ *  - [curves] are the iOS-style ease curves for opacity/colour transitions that
+ *    do not need overshoot.
+ *  - [reduceMotion] collapses every duration to zero and jumps to the end
+ *    state, honouring the system's "remove animations" / scale=0 settings.
+ *  - The whole layer is driven by ValueAnimator on the frame clock: no
+ *    per-frame allocations in onUpdate, no postDelayed loops.
+ */
+object Motion {
+
+    /** True when the system asks for reduced animation (or the user does). */
+    @Volatile
+    var reduceMotion: Boolean = false
+
+    /** Duration multipliers a screen can dial down for dense lists. */
+    const val FAST = 0.72f
+    const val BASE = 1.0f
+    const val SLOW = 1.35f
+
+    /** iOS-like ease curves. */
+    val easeOut: TimeInterpolator =
+        if (Build.VERSION.SDK_INT >= 21) PathInterpolator(0.22f, 1f, 0.36f, 1f) else Decelerate()
+    val easeInOut: TimeInterpolator =
+        if (Build.VERSION.SDK_INT >= 21) PathInterpolator(0.4f, 0f, 0.2f, 1f) else Decelerate()
+    val easeOutBack: TimeInterpolator =
+        if (Build.VERSION.SDK_INT >= 21) PathInterpolator(0.34f, 1.36f, 0.64f, 1f) else Decelerate()
+
+    private class Decelerate : TimeInterpolator {
+        override fun getInterpolation(t: Float): Float = 1f - (1f - t) * (1f - t)
+    }
+
+    /** Reads the system animation scale into [reduceMotion]. */
+    fun syncReduceMotion(context: android.content.Context) {
+        val scale = runCatching {
+            android.provider.Settings.Global.getFloat(
+                context.contentResolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            )
+        }.getOrDefault(1f)
+        reduceMotion = scale == 0f || preferenceReduce
+    }
+
+    /** The user's own in-app "reduce motion" preference (Settings tab). */
+    @Volatile
+    var preferenceReduce: Boolean = false
+
+    // ------------------------------------------------------------ springs
+
+    enum class Spring(val damping: Float, val stiffness: Float, val durationMs: Long) {
+        /** Snappy UI control. */
+        SNAPPY(0.82f, 620f, 240L),
+        /** Default for selection, sheets, lens. */
+        STANDARD(0.78f, 380f, 320L),
+        /** Slow settling for large surfaces. */
+        GENTLE(0.86f, 220f, 420L),
+        /** Playful overshoot for toggles and stars. */
+        BOUNCY(0.62f, 520f, 340L)
+    }
+
+    /**
+     * Drives [onUpdate] from [from] to [to] with a damped spring.  [velocity]
+     * is in value-units per second (for a tab lens that is px/s; for a 0..1
+     * toggle it is fraction/s) and is folded into the analytic solution so a
+     * flick keeps its momentum.
+     */
+    fun spring(
+        from: Float,
+        to: Float,
+        velocity: Float = 0f,
+        config: Spring = Spring.STANDARD,
+        durationScale: Float = BASE,
+        onUpdate: (Float) -> Unit,
+        onEnd: (() -> Unit)? = null
+    ): ValueAnimator? {
+        if (reduceMotion || from == to && velocity == 0f) {
+            onUpdate(to)
+            onEnd?.invoke()
+            return null
+        }
+        val delta = to - from
+        val duration = (config.durationMs * durationScale).toLong().coerceIn(60L, 700L)
+        val animator = ValueAnimator.ofFloat(0f, 1f)
+        animator.duration = duration
+        animator.interpolator = SpringInterpolator(
+            damping = config.damping,
+            stiffness = config.stiffness,
+            initialVelocity = if (delta == 0f) 0f else velocity / delta * (config.durationMs / 1000f)
+        )
+        animator.addUpdateListener { a ->
+            val p = a.animatedValue as Float
+            onUpdate(from + delta * p)
+        }
+        if (onEnd != null) {
+            animator.addListener(object : AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(animation: Animator) { cancelled = true }
+                override fun onAnimationEnd(animation: Animator) {
+                    if (!cancelled) onEnd()
+                }
+            })
+        }
+        animator.start()
+        return animator
+    }
+
+    /** Fade helper that honours reduce-motion. */
+    fun fade(view: View, to: Float, durationMs: Long = 220L, onEnd: (() -> Unit)? = null) {
+        if (reduceMotion) {
+            view.alpha = to
+            onEnd?.invoke()
+            return
+        }
+        view.animate().cancel()
+        view.animate().alpha(to).setDuration(durationMs).setInterpolator(easeOut)
+            .withEndAction { onEnd?.invoke() }.start()
+    }
+
+    /** A stepped, finite spring easing: the analytic damped oscillator. */
+    class SpringInterpolator(
+        private val damping: Float,
+        private val stiffness: Float,
+        private val initialVelocity: Float = 0f
+    ) : TimeInterpolator {
+
+        override fun getInterpolation(t: Float): Float {
+            // Normalised to a unit mass; ω = sqrt(k), ζ = c / (2*sqrt(k)).
+            val omega = sqrt(stiffness.toDouble())
+            val zeta = damping.toDouble().coerceIn(0.05, 1.6)
+            val omegaD = omega * sqrt((1.0 - zeta * zeta).coerceAtLeast(0.0001))
+            // Time in "spring seconds" scaled so one animation is ~ω^0.5 * duration.
+            val seconds = t * (omega / 2.4)
+            val decay = exp(-zeta * omega * seconds)
+            val x = decay * (cos(omegaD * seconds) + ((initialVelocity + zeta * omega) / omegaD) * sin(omegaD * seconds))
+            // x goes 1 -> ~0; progress is 1 - x, clamped so a wild fling cannot
+            // teleport the content.
+            return (1.0 - x).toFloat().coerceIn(-0.35f, 1.6f)
+        }
+    }
+
+    /** Light haptic tick for selection changes; harmless when unsupported. */
+    fun tick(view: View, strong: Boolean = false) {
+        val code = when {
+            strong && Build.VERSION.SDK_INT >= 30 -> HapticFeedbackConstants.CONFIRM
+            strong -> HapticFeedbackConstants.LONG_PRESS
+            else -> HapticFeedbackConstants.KEYBOARD_TAP
+        }
+        runCatching { view.performHapticFeedback(code) }
+    }
+}
+
+/**
+ * Spring press feedback for any interactive view.
+ *
+ * It replaces the old alpha-only press: a light touch scales the control down
+ * by 3% and dims it slightly, the release springs back and carries the finger's
+ * velocity.  The touch listener always returns false, so the view's own click
+ * handling (and the test harness's `performClick`) is untouched.
+ */
+object PressFeedback {
+
+    private const val KEY_SCALE_PRESSED = 1234561
+
+    fun attach(view: View, pressedScale: Float = 0.97f) {
+        view.tag = KEY_SCALE_PRESSED to pressedScale
+        view.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    v.animate().cancel()
+                    if (!Motion.reduceMotion) {
+                        v.animate().scaleX(pressedScale).scaleY(pressedScale)
+                            .setDuration(90L).setInterpolator(Motion.easeOut).start()
+                        v.alpha = 0.86f
+                    } else v.alpha = 0.86f
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.animate().cancel()
+                    v.animate().scaleX(1f).scaleY(1f)
+                        .setDuration(if (Motion.reduceMotion) 0L else 220L)
+                        .setInterpolator(Motion.easeOutBack).start()
+                    v.alpha = 1f
+                }
+            }
+            false
+        }
+        view.isClickable = true
+        view.isFocusable = true
+    }
+
+    /** Programmatic pulse used when a tap is triggered from code (tests, copy). */
+    fun pulse(view: View, scale: Float = 0.94f) {
+        if (Motion.reduceMotion) return
+        view.animate().cancel()
+        view.animate().scaleX(scale).scaleY(scale).setDuration(80L).setInterpolator(Motion.easeOut)
+            .withEndAction {
+                view.animate().scaleX(1f).scaleY(1f).setDuration(220L)
+                    .setInterpolator(Motion.easeOutBack).start()
+            }.start()
+    }
+}

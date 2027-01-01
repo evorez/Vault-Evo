@@ -4,16 +4,22 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.view.View
 import android.widget.TextView
 
 /**
- * Design system for Evorez Vault.
+ * NIMBUS design system — tokens.
  *
- * A deliberately small, dependency-free style layer: rounded "glass" surfaces
- * over a black canvas, one accent colour, generous spacing and a clear type
- * scale.  Every helper returns a real Android [GradientDrawable]/[View], so the
- * same look is produced on a device without any support library.
+ * The whole app is styled from this one object: an optical, layered material
+ * palette over an aurora canvas, one accent colour, an iOS-inspired type scale
+ * and a consistent radius/spacing rhythm.  Every helper returns a real Android
+ * drawable or view, so the same look is produced on a device without any
+ * support library (see docs/ARCHITECTURE.md, "Why not Compose?").
+ *
+ * `object Ui` keeps its original public surface (`Ui.Colors`, `Ui.dp`,
+ * `Ui.glass`, `Text.*`, `View.press()`), so screens written before NIMBUS keep
+ * working; the values behind those names are the NIMBUS tokens.
  */
 object Ui {
 
@@ -42,44 +48,124 @@ object Ui {
         var mode: Int = THEME_DARK
         var accent: Int = ACCENT_VIOLET
 
+        val isLight: Boolean get() = mode == THEME_LIGHT
+        val isAmoled: Boolean get() = mode == THEME_AMOLED
+
+        /** Canvas: the gradient the aurora backdrop is painted over. */
         val background: Int
             get() = when (mode) {
                 THEME_AMOLED -> 0xFF000000.toInt()
-                THEME_LIGHT -> 0xFFF4F4F8.toInt()
-                else -> 0xFF0B0B11.toInt()
+                THEME_LIGHT -> 0xFFF2F4FA.toInt()
+                else -> 0xFF08080D.toInt()
             }
 
+        val backgroundTop: Int
+            get() = when (mode) {
+                THEME_AMOLED -> 0xFF000000.toInt()
+                THEME_LIGHT -> 0xFFFAFBFF.toInt()
+                else -> 0xFF0D0E17.toInt()
+            }
+
+        val backgroundBottom: Int
+            get() = when (mode) {
+                THEME_AMOLED -> 0xFF000000.toInt()
+                THEME_LIGHT -> 0xFFE4E8F4.toInt()
+                else -> 0xFF05050A.toInt()
+            }
+
+        /** Opaque raised surface (cards inside sheets, dense panels). */
         val surface: Int
             get() = when (mode) {
                 THEME_LIGHT -> 0xFFFFFFFF.toInt()
-                else -> 0xFF14141C.toInt()
+                THEME_AMOLED -> 0xFF0E0E14.toInt()
+                else -> 0xFF15161F.toInt()
             }
 
+        val surfaceElevated: Int
+            get() = when (mode) {
+                THEME_LIGHT -> 0xFFFFFFFF.toInt()
+                THEME_AMOLED -> 0xFF16161E.toInt()
+                else -> 0xFF1C1D29.toInt()
+            }
+
+        /** Translucent glass fill used by cards and controls. */
         val glassFill: Int
             get() = when (mode) {
-                THEME_LIGHT -> 0x22FFFFFF
-                THEME_AMOLED -> 0x12FFFFFF
-                else -> 0x18FFFFFF
+                THEME_LIGHT -> 0xB8FFFFFF.toInt()
+                THEME_AMOLED -> 0x14FFFFFF
+                else -> 0x17FFFFFF
+            }
+
+        val glassFillStrong: Int
+            get() = when (mode) {
+                THEME_LIGHT -> 0xD9FFFFFF.toInt()
+                THEME_AMOLED -> 0x1FFFFFFF
+                else -> 0x24FFFFFF
             }
 
         val glassStroke: Int
             get() = when (mode) {
-                THEME_LIGHT -> 0x33000000
+                THEME_LIGHT -> 0x1F0A0C1C
+                THEME_AMOLED -> 0x24FFFFFF
+                else -> 0x24FFFFFF
+            }
+
+        val glassStrokeStrong: Int
+            get() = when (mode) {
+                THEME_LIGHT -> 0x330A0C1C
+                THEME_AMOLED -> 0x38FFFFFF
+                else -> 0x3AFFFFFF
+            }
+
+        /** Specular top-edge highlight that makes a surface read as glass. */
+        val specular: Int
+            get() = when (mode) {
+                THEME_LIGHT -> 0xE6FFFFFF.toInt()
+                THEME_AMOLED -> 0x1AFFFFFF
                 else -> 0x26FFFFFF
             }
 
+        /** Bottom rim light. */
+        val rim: Int
+            get() = when (mode) {
+                THEME_LIGHT -> 0x140A0C1C
+                THEME_AMOLED -> 0x10FFFFFF
+                else -> 0x14FFFFFF
+            }
+
+        val divider: Int
+            get() = when (mode) {
+                THEME_LIGHT -> 0x140A0C1C
+                else -> 0x1AFFFFFF
+            }
+
         val textPrimary: Int
-            get() = if (mode == THEME_LIGHT) 0xFF101018.toInt() else 0xFFF6F6FA.toInt()
+            get() = if (mode == THEME_LIGHT) 0xFF0B0D19.toInt() else 0xFFF5F6FB.toInt()
 
         val textSecondary: Int
-            get() = if (mode == THEME_LIGHT) 0xFF5A5A6A.toInt() else 0xFFB9B9CC.toInt()
+            get() = if (mode == THEME_LIGHT) 0xFF555A70.toInt() else 0xFFAEB3C8.toInt()
 
         val textTertiary: Int
-            get() = if (mode == THEME_LIGHT) 0xFF8A8A9A.toInt() else 0xFF7C7C90.toInt()
+            get() = if (mode == THEME_LIGHT) 0xFF878BA3.toInt() else 0xFF71768C.toInt()
 
-        val danger: Int get() = 0xFFFF5C5C.toInt()
-        val success: Int get() = 0xFF3EDC97.toInt()
+        /** Text drawn on an accent-filled control. */
+        val textOnAccent: Int get() = 0xFF0B0B12.toInt()
+
+        val accentSoft: Int get() = alpha(accent, 0.16f)
+        val accentMuted: Int get() = alpha(accent, 0.30f)
+        val accentBorder: Int get() = alpha(accent, 0.42f)
+
+        val danger: Int get() = 0xFFFF5F63.toInt()
+        val success: Int get() = 0xFF34D399.toInt()
         val warning: Int get() = 0xFFFFB454.toInt()
+
+        val scrim: Int
+            get() = if (mode == THEME_LIGHT) 0x66090B18 else 0xB305060B.toInt()
+
+        /** Aurora glow colours painted behind every screen. */
+        val auroraA: Int get() = alpha(accent, if (mode == THEME_LIGHT) 0.30f else 0.34f)
+        val auroraB: Int get() = alpha(ACCENT_TEAL, if (mode == THEME_LIGHT) 0.22f else 0.20f)
+        val auroraC: Int get() = alpha(ACCENT_ROSE, if (mode == THEME_LIGHT) 0.18f else 0.16f)
     }
 
     // ----------------------------------------------------------------- utils
@@ -89,6 +175,19 @@ object Ui {
 
     fun sp(context: Context, value: Float): Float =
         value * context.resources.displayMetrics.scaledDensity
+
+    fun alpha(color: Int, a: Float): Int =
+        Color.argb((a * 255f).toInt().coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))
+
+    fun mix(a: Int, b: Int, t: Float): Int {
+        val k = t.coerceIn(0f, 1f)
+        return Color.argb(
+            (Color.alpha(a) + (Color.alpha(b) - Color.alpha(a)) * k).toInt(),
+            (Color.red(a) + (Color.red(b) - Color.red(a)) * k).toInt(),
+            (Color.green(a) + (Color.green(b) - Color.green(a)) * k).toInt(),
+            (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * k).toInt()
+        )
+    }
 
     fun rounded(fill: Int, radiusPx: Int, strokeWidth: Int = 0, strokeColor: Int = 0): GradientDrawable {
         val d = GradientDrawable()
@@ -100,10 +199,10 @@ object Ui {
     }
 
     /** Glass panel background: translucent fill, hairline border, soft corners. */
-    fun glass(context: Context, radiusDp: Float = 22f, fill: Int = Colors.glassFill): GradientDrawable =
+    fun glass(context: Context, radiusDp: Float = Nimbus.R_CARD, fill: Int = Colors.glassFill): GradientDrawable =
         rounded(fill, dp(context, radiusDp), dp(context, 1f), Colors.glassStroke)
 
-    fun accentPanel(context: Context, radiusDp: Float = 22f, alpha: Int = 0x33): GradientDrawable {
+    fun accentPanel(context: Context, radiusDp: Float = Nimbus.R_CARD, alpha: Int = 0x33): GradientDrawable {
         val c = (Colors.accent and 0x00FFFFFF) or (alpha shl 24)
         return rounded(c, dp(context, radiusDp), dp(context, 1f), (Colors.accent and 0x00FFFFFF) or 0x66 shl 24)
     }
@@ -113,12 +212,50 @@ object Ui {
 
     // ----------------------------------------------------------- typography
 
-    fun typeface(weight: Int): Typeface = when (weight) {
-        Typeface.BOLD -> Typeface.create("sans-serif-medium", Typeface.BOLD)
-        else -> Typeface.create("sans-serif", weight)
+    /**
+     * Weight-aware typeface in the system UI family.  API 28+ resolves a real
+     * variable weight; older releases fall back to the closest named cut.
+     */
+    fun typeface(weight: Int): Typeface =
+        if (Build.VERSION.SDK_INT >= 28) {
+            Typeface.create("sans-serif", weight)
+        } else {
+            when {
+                weight <= 300 -> Typeface.create("sans-serif-light", Typeface.NORMAL)
+                weight >= 800 -> Typeface.create("sans-serif-black", Typeface.NORMAL)
+                weight >= 600 -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                weight >= 500 -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                else -> Typeface.create("sans-serif", Typeface.NORMAL)
+            }
+        }
+
+    /** Tabular-figure typeface for code readouts, scores and countdowns. */
+    val tabular: Typeface by lazy {
+        Typeface.create(Typeface.create("sans-serif", 600), Typeface.NORMAL)
     }
 
     val mono: Typeface = Typeface.MONOSPACE
+
+    /** The weight the bold heading cut should map to. */
+    val BOLD: Int get() = 700
+}
+
+/** Radii, spacing and type scale shared by every NIMBUS component. */
+object Nimbus {
+    const val R_PILL = 999f
+    const val R_CHIP = 14f
+    const val R_CONTROL = 16f
+    const val R_FIELD = 18f
+    const val R_CARD = 22f
+    const val R_PANEL = 26f
+    const val R_SHEET = 30f
+
+    const val S1 = 4f
+    const val S2 = 8f
+    const val S3 = 12f
+    const val S4 = 16f
+    const val S5 = 20f
+    const val S6 = 28f
 }
 
 /** Small helpers to build text views without repeating boilerplate. */
@@ -129,9 +266,15 @@ object Text {
             this.text = text
             textSize = size
             setTextColor(color)
-            typeface = Ui.typeface(Typeface.BOLD)
+            typeface = Ui.typeface(700)
             includeFontPadding = false
-            setLineSpacing(0f, 1.05f)
+            setLineSpacing(0f, 1.08f)
+        }
+
+    /** Large iOS-style section display heading with tight tracking. */
+    fun display(c: Context, text: String, size: Float = 32f, color: Int = Ui.Colors.textPrimary): TextView =
+        title(c, text, size, color).apply {
+            letterSpacing = -0.02f
         }
 
     fun body(c: Context, text: String, size: Float = 14.5f, color: Int = Ui.Colors.textSecondary): TextView =
@@ -140,7 +283,7 @@ object Text {
             textSize = size
             setTextColor(color)
             includeFontPadding = false
-            setLineSpacing(Ui.dp(c, 2f).toFloat(), 1.15f)
+            setLineSpacing(Ui.dp(c, 2f).toFloat(), 1.18f)
         }
 
     fun label(c: Context, text: String, color: Int = Ui.Colors.textTertiary): TextView =
@@ -149,7 +292,7 @@ object Text {
             textSize = 11f
             setTextColor(color)
             letterSpacing = 0.12f
-            typeface = Ui.typeface(Typeface.BOLD)
+            typeface = Ui.typeface(600)
             includeFontPadding = false
         }
 
@@ -162,19 +305,23 @@ object Text {
             includeFontPadding = false
             letterSpacing = 0.05f
         }
+
+    /** Numeric readout: displays aligned, no letter-spacing noise. */
+    fun number(c: Context, text: String, size: Float = 28f, color: Int = Ui.Colors.textPrimary): TextView =
+        TextView(c).apply {
+            this.text = text
+            textSize = size
+            setTextColor(color)
+            typeface = Ui.tabular
+            includeFontPadding = false
+        }
 }
 
-/** A view that remembers a tap with ripple-free press feedback. */
+/** A view that remembers a tap with a spring press. */
 fun View.press(): View = apply {
     isClickable = true
     isFocusable = true
-    setOnTouchListener { v, e ->
-        when (e.action) {
-            android.view.MotionEvent.ACTION_DOWN -> v.alpha = 0.72f
-            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> v.alpha = 1f
-        }
-        false
-    }
+    `in`.evorez.vault.app.ui.design.PressFeedback.attach(this)
 }
 
-fun Int.alpha(a: Float): Int = Color.argb((a * 255).toInt().coerceIn(0, 255), Color.red(this), Color.green(this), Color.blue(this))
+fun Int.alpha(a: Float): Int = Ui.alpha(this, a)
