@@ -372,12 +372,18 @@ class NimbusSwitch(context: Context) : android.widget.CheckBox(context) {
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        // The capsule is painted at the END of the view's bounds; make sure the
-        // bounds are at least as wide/tall as the capsule even when no label
-        // text is set.
+        // The capsule is painted at the END of the view's bounds.  The view is
+        // only as wide as the capsule (58dp: 52dp track + shadow margin) and
+        // 44dp tall.  Do NOT use MeasureSpec.getSize() here: in a switch row
+        // the CheckBox is the trailing child of a horizontal LinearLayout and
+        // its `text` is set (for accessibility / test lookup), so taking the
+        // available width made it swallow the whole row and crushed the
+        // sibling label column to zero width (only the empty card was left).
+        val desiredW = Ui.dp(context, 58f)
+        val desiredH = Ui.dp(context, 44f)
         setMeasuredDimension(
-            maxOf(MeasureSpec.getSize(widthMeasureSpec), Ui.dp(context, 58f)),
-            maxOf(MeasureSpec.getSize(heightMeasureSpec), Ui.dp(context, 44f))
+            resolveSize(desiredW, widthMeasureSpec),
+            resolveSize(desiredH, heightMeasureSpec)
         )
     }
 

@@ -16,6 +16,19 @@
 # would hang the job until the workflow timeout.
 set -u
 
+# Log helper: defined BEFORE the adb resolution below, which reports through it.
+# (It used to be defined after the first note() call, so on a shell without
+# inherited functions the script aborted at line 29 with "note: command not
+# found" before capturing anything.)
+DIAG="nimbus-diag.txt"
+: > "${DIAG}"
+echo "[nimbus-log] capture collector log — written inside the emulator-runner script, so it survives the job's annotation cap." > nimbus-log.txt
+note() {
+  echo "$*"
+  echo "$*" >> "${DIAG}"
+  echo "$*" >> nimbus-log.txt
+}
+
 # Resolve adb explicitly: the emulator runner puts platform-tools on PATH for
 # its own shell, but a sub-script can inherit an environment where plain `adb`
 # is not resolvable, and every adb step here is guarded — so a missing binary
@@ -45,15 +58,7 @@ note "[nimbus] package -> ${PKG}"
 
 OUT="nimbus-artifacts"
 LOG="nimbus-visuals.log"
-echo "[nimbus-log] capture collector log — written inside the emulator-runner script, so it survives the job's annotation cap." > nimbus-log.txt
-DIAG="nimbus-diag.txt"
 APPEND_LOG() { cat >> nimbus-log.txt; }
-: > "${DIAG}"
-note() {
-  echo "$*"
-  echo "$*" >> "${DIAG}"
-  echo "$*" >> nimbus-log.txt
-}
 CAPTURE_DIR="/sdcard/Download/nimbus-shots"
 mkdir -p "${OUT}" "${OUT}/reports"
 : > "${OUT}/nimbus-capture-status.txt"
