@@ -190,7 +190,10 @@ class NimbusChip(context: Context, label: String, selected: Boolean = false) : T
     private fun paintColors() {
         // Text colour crosses from secondary to on-accent with the fill so the
         // label never sits illegible mid-morph.
-        setTextColor(Ui.mix(Ui.Colors.textSecondary, Ui.Colors.textOnAccent, morph))
+        setTextColor(
+            if (morph > 0.55f) Ui.mix(Ui.Colors.textSecondary, Ui.Colors.textOnAccent, morph)
+            else Ui.mix(Ui.Colors.textSecondary, Ui.Colors.textPrimary, morph / 0.55f)
+        )
         invalidate()
     }
 
