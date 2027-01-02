@@ -45,11 +45,14 @@ note "[nimbus] package -> ${PKG}"
 
 OUT="nimbus-artifacts"
 LOG="nimbus-visuals.log"
+echo "[nimbus-log] capture collector log — written inside the emulator-runner script, so it survives the job's annotation cap." > nimbus-log.txt
 DIAG="nimbus-diag.txt"
+APPEND_LOG() { cat >> nimbus-log.txt; }
 : > "${DIAG}"
 note() {
   echo "$*"
   echo "$*" >> "${DIAG}"
+  echo "$*" >> nimbus-log.txt
 }
 CAPTURE_DIR="/sdcard/Download/nimbus-shots"
 mkdir -p "${OUT}" "${OUT}/reports"

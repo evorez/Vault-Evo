@@ -455,6 +455,9 @@ jobs:
             echo "== collector diagnostics =="
             cat nimbus-diag.txt 2>/dev/null || echo "(no nimbus-diag.txt)"
             echo
+            echo "== app capture log (nimbus-log.txt) =="
+            cat nimbus-log.txt 2>/dev/null | head -80 || true
+            echo
             echo "== capture gradle logs (test outcomes) =="
             for f in capture-*.log recording-run.log; do
               [ -f "$f" ] || continue

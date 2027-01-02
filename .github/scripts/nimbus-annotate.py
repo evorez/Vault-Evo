@@ -11,8 +11,14 @@ import sys
 import xml.etree.ElementTree as ET
 
 
+import re
+
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
 def esc(s):
-    return (s or "").replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A").strip()
+    s = ANSI.sub("", s or "")
+    return s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A").strip()
 
 
 def main(root):
@@ -31,6 +37,9 @@ def main(root):
             raw = open(path, errors="replace").read().strip().splitlines()
             for i, l in enumerate(raw[-6:]):
                 print("::notice title=nimbus-%s-%d::%s" % (name.replace(".log", ""), i, esc(l)[:280]))
+            for l in raw:
+                if "FAILED" in l or "AssertionError" in l or "at in.evorez" in l:
+                    print("::error title=nimbus-capture-fail::%s" % esc(l)[:400])
     for dirpath, _dirs, files in os.walk(root):
         for name in sorted(files):
             if not (name.startswith("TEST-") and name.endswith(".xml")):
@@ -41,7 +50,7 @@ def main(root):
             except Exception as exc:  # noqa: BLE001
                 print("::warning title=nimbus-xml::%s :: %s" % (name, esc(str(exc))))
                 continue
-            print("::warning title=nimbus-suite::%s tests=%s failures=%s errors=%s" % (
+            print("::notice title=nimbus-suite::%s tests=%s failures=%s errors=%s" % (
                 t.get("name"), t.get("tests"), t.get("failures"), t.get("errors")))
             for tc in t.iter("testcase"):
                 bad = False
@@ -69,6 +78,11 @@ def main(root):
         lines = [l.rstrip() for l in open(diag, errors="replace") if l.strip()]
         for l in lines[-40:]:
             print("::notice title=nimbus-diag::%s" % esc(l)[:300])
+    applog = os.path.join(os.path.dirname(os.path.abspath(root)) or ".", "nimbus-log.txt")
+    if os.path.exists(applog):
+        lines = [l.rstrip() for l in open(applog, errors="replace") if l.strip()]
+        for l in lines[:60]:
+            print("::notice title=nimbus-applog::%s" % esc(l)[:300])
     print("::notice title=nimbus-tree::%s" % esc(" ".join(
         sorted(os.path.relpath(os.path.join(dp, f), root)
                for dp, _d, fs in os.walk(root) for f in fs)))[:900])
