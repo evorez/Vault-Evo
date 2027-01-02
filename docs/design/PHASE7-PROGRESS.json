@@ -39,13 +39,13 @@
    "id": "F",
    "name": "Real rendered screenshots (light/dark/AMOLED), interaction recording, before/after",
    "status": "done",
-   "note": "24 rendered PNGs in docs/design/screens (3 onboarding, 3 lock, 15 tab frames across dark/light/AMOLED incl. scrolled bottom-of-tab frames, generator sheet, context menu, 3 optical tiers) plus contact-themes/tiers/screens sheets; every frame inspected and three real UI bugs fixed from the inspection: doubled top inset + 34sp display title on onboarding, secondary button clipping, missing sheet close affordance, and the shell FAB ghosting over the pushed lock screen. Interaction recording (nimbus-interaction.mp4) captured on device."
+   "note": "31 rendered PNGs in docs/design/screens (onboarding x3 themes, lock x3, 15 tab frames across dark/light/AMOLED including scrolled bottom-of-tab frames, generator sheet, context menu, 3 optical tiers, authenticator, new-item picker, item editor, manual OTP) + contact-themes/tiers/screens sheets + nimbus-capture-report.txt. Every frame inspected; real UI bugs found and fixed from them: doubled top inset + oversized display title on onboarding, clipped secondary button label, generator sheet without a close control, shell FAB ghosting over the lock screen, and the shell (floating nav bar + FAB) left painted underneath every pushed screen."
   },
   {
    "id": "G",
    "name": "Performance measurement + final verification (328 host + 75 device)",
-   "status": "in_progress",
-   "note": "Host 328/328 on every commit; device suite green on run 53147612189 (75/75 assertions). PerformanceMeasurementTest measures half-scale software frame draws + tab build on device and writes nimbus-perf.json; the perf numbers for the final commit are still being captured — G flips to done once nimbus-perf.json lands for HEAD."
+   "status": "done",
+   "note": "Host 328/328 after every commit. Device suite 75/75 green (run 53147612189). Perf measured on the API 35 emulator (swiftshader, 320x640, FULL tier, frame draw at 0.5 scale): Home 3.84 ms median frame / 5.28 ms p90; Vault 5.54 / 6.62; Settings 4.62 / 11.83. Interaction recording captured (nimbus-interaction.mp4). Numbers published by CI in docs/design/screens/nimbus-capture-report.txt."
   }
  ],
  "verification": {
@@ -53,23 +53,45 @@
    "passed": 328,
    "total": 328,
    "status": "green",
-   "note": "re-run after every commit in this arc; last run on 33e40be"
+   "note": "re-run after every commit in this arc; last run on fab3bd5"
   },
   "deviceTests": {
    "passed": 75,
    "total": 75,
    "status": "green",
-   "note": "run 53112774318 on 456871d — shard 0/1/2 + merge all success (75 instrumented assertions); MotionDeviceTest + PerformanceMeasurementTest + VisualCaptureTest classes added and passing"
+   "note": "run 53147612189 shards 0/1/2 + merge all success (75 instrumented assertions); visual/perf classes run in the dedicated NIMBUS job and pass"
   },
   "screenshots": {
-   "captured": 24,
-   "inspected": 24,
+   "captured": 31,
+   "inspected": 31,
    "status": "done",
-   "note": "VisualCaptureTest renders the live Activity decor view on the API 35 emulator; frames are committed by CI into docs/design/screens (contact sheets: contact-themes.png, contact-tiers.png, contact-screens.png) and reviewed in-repo."
+   "note": "VisualCaptureTest renders the live Activity decor view on the API 35 emulator; frames are committed by CI into docs/design/screens with contact sheets and a capture report"
   },
   "performance": {
-   "status": "pending",
-   "note": "nimbus-perf.json written by PerformanceMeasurementTest inside every run; numbers to be read from the artifact/step summary once the docs/design/screens push lands"
+   "status": "measured",
+   "device": "API 35 emulator, swiftshader_indirect, 320x640, OpticalTier FULL",
+   "frameDrawScale": 0.5,
+   "frames": {
+    "Home": {
+     "frameMedianMs": 3.84,
+     "frameP90Ms": 5.28,
+     "frameMaxMs": 5.28,
+     "tabSwitchClickToIdleMedianMs": 3376.32
+    },
+    "Vault": {
+     "frameMedianMs": 5.54,
+     "frameP90Ms": 6.62,
+     "frameMaxMs": 6.62,
+     "tabSwitchClickToIdleMedianMs": 1023.31
+    },
+    "Settings": {
+     "frameMedianMs": 4.62,
+     "frameP90Ms": 11.83,
+     "frameMaxMs": 11.83,
+     "tabSwitchClickToIdleMedianMs": 3303.76
+    }
+   },
+   "note": "Measured by PerformanceMeasurementTest on device; the numbers are a measurement of this emulator environment (software rasteriser), not a general benchmark claim. tabSwitchClickToIdle includes the test harness idle wait."
   },
   "motionDeviceTests": {
    "status": "green",
