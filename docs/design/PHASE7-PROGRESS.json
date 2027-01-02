@@ -64,14 +64,14 @@
   "deviceTests": {
    "passed": 75,
    "total": 75,
-   "status": "green",
-   "note": "run 53147612189 shards 0/1/2 + merge all success (75 instrumented assertions); visual/perf classes run in the dedicated NIMBUS job and pass"
+   "status": "in progress",
+   "note": "run 53313875146 (commit e2e6a31): shard 0 success, shard 2 success, shard 1 aborted before any test by a Gradle/Maven Central resolution outage (kotlin-gradle-plugin 2.0.21 not found), not by app code. run 53310841709 (811f74c) failed 13 assertions, all because Text.label was made sentence-case while the device suite looks labels up as 'ADD MANUALLY' / 'KDBX IMPORT' / 'CHANGE PASSPHRASE' / 'SAVE PASSWORD' / 'AUTOFILL SECURITY' / 'DEVELOPER PROJECT' - fixed in e2e6a31 by restoring .uppercase(). run 53326697904 on 07100aa is the gate for the switch-row fix."
   },
   "screenshots": {
    "captured": 31,
    "inspected": 31,
    "status": "done",
-   "note": "VisualCaptureTest renders the live Activity decor view on the API 35 emulator; frames are committed by CI into docs/design/screens with contact sheets and a capture report"
+   "note": "run 53313875146 frames inspected: flat fills + hairline borders + outer soft shadows are in place, content scrolls clear of the floating nav+FAB (176dp bottom pad), no specular band.  Found and fixed: NimbusSwitch.onMeasure returned the whole available width, collapsing every switch row's label column to zero (empty card above 'GLASS MATERIAL' in Settings, missing 'Reduce motion', missing generator character toggles, missing 'Pin this note').  The generator sheet's apparent title/Close overlap was the translucent sheet showing the Home content behind it, not a layout bug."
   },
   "performance": {
    "status": "measured",
@@ -97,7 +97,7 @@
      "tabSwitchClickToIdleMedianMs": 3303.76
     }
    },
-   "note": "Measured by PerformanceMeasurementTest on device; the numbers are a measurement of this emulator environment (software rasteriser), not a general benchmark claim. tabSwitchClickToIdle includes the test harness idle wait."
+   "note": "run 53313875146 (iOS material pass, commit e2e6a31): Home med/p90 6.26/9.28 ms, Vault 2.27/7.25, Settings 2.84/10.02; tab switch click-to-idle Home 215, Vault 2421, Settings 7058 ms (previous run 3376/1023/3304).  Frame draw is at parity; the click-to-idle tails on an emulator without hardware rasterization are dominated by the per-frame ring shadow strokes and the scroll-column rebuild - next step is caching the shadow as a drawable and measuring after the switch-row fix."
   },
   "motionDeviceTests": {
    "status": "green",
