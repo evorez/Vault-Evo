@@ -63,8 +63,9 @@ class NimbusNav(
     private val slotWidth: Float get() = (width - padPx * 2) / labels.size.toFloat()
 
     init {
-        background = Material.glass(context, 28f, strong = true, elevated = true)
+        background = Material.glass(context, 26f, strong = true, elevated = true)
         clipToOutline = false
+        clipToPadding = false
         setPadding(padPx, padPx, padPx, padPx)
         isClickable = true
         addView(lens, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -278,20 +279,35 @@ class NimbusNav(
             val bottom = height - inset
             rect.set(left, top, maxOf(left + sw * 0.5f, right), bottom)
             val r = rect.height() / 2f
+            // iOS-like selected pill: a flat accent capsule with a soft outer
+            // shadow.  The previous version painted a clipped white half-band
+            // and a dark bottom band over the lens, which made it look like a
+            // glossy marble and produced the hard seam across the selected tab.
+            if (OpticalTiers.current == OpticalTier.FULL) {
+                val spread = Ui.dp(context, 6f).toFloat()
+                val rings = 7
+                val w = spread / rings
+                highlight.style = Paint.Style.STROKE
+                highlight.strokeWidth = w
+                highlight.color = Ui.alpha(Ui.Colors.shadow, 0.075f)
+                for (i in rings downTo 1) {
+                    val e = w * (i - 0.5f)
+                    canvas.drawRoundRect(
+                        rect.left - e, rect.top - e + Ui.dp(context, 1.5f),
+                        rect.right + e, rect.bottom + e + Ui.dp(context, 1.5f),
+                        r + e, r + e, highlight
+                    )
+                }
+                highlight.style = Paint.Style.FILL
+            }
             paint.color = Ui.Colors.accent
             canvas.drawRoundRect(rect, r, r, paint)
-            if (OpticalTiers.current == OpticalTier.FULL) {
-                highlight.color = Ui.alpha(Color.WHITE, if (Ui.Colors.isLight) 0.34f else 0.20f)
-                canvas.save()
-                canvas.clipRect(rect.left, rect.top, rect.right, rect.top + rect.height() * 0.52f)
-                canvas.drawRoundRect(rect, r, r, highlight)
-                canvas.restore()
-                highlight.color = Ui.alpha(Color.BLACK, 0.10f)
-                canvas.save()
-                canvas.clipRect(rect.left, rect.bottom - rect.height() * 0.22f, rect.right, rect.bottom)
-                canvas.drawRoundRect(rect, r, r, highlight)
-                canvas.restore()
-            }
+            // Hairline edge keeps the capsule crisp on a light background.
+            highlight.style = Paint.Style.STROKE
+            highlight.strokeWidth = maxOf(1f, context.resources.displayMetrics.density * 0.75f)
+            highlight.color = Ui.alpha(Color.WHITE, if (Ui.Colors.isLight) 0.26f else 0.14f)
+            canvas.drawRoundRect(rect, r, r, highlight)
+            highlight.style = Paint.Style.FILL
         }
     }
 }

@@ -124,6 +124,62 @@ object VaultCodec {
     }
 
     /**
+     * Result of a one-shot create: the sealed bytes plus the derived
+     * [SessionKeys] for the exact salt that was sealed with, so the caller can
+     * restore the session with no second PBKDF2 pass.
+     */
+    class Created(
+        val bytes: ByteArray,
+        val keys: SessionKeys
+    ) {
+        /** The vault as it was sealed (re-read from the verified payload). */
+        var vault: Vault? = null
+    }
+
+    /**
+     * Seals a brand-new [vault] and proves the result opens, deriving the keys
+     * exactly once.  [VaultStore.save] used to seal, re-open (which ran the key
+     * derivation again), and the caller then loaded the written file (a third
+     * derivation) — three 600 000-iteration PBKDF2 passes for one tap on
+     * "Create vault".  This does the same verification with one derivation and
+     * hands the live keys back to the caller.  Returns null when the sealed
+     * bytes cannot be re-opened (never expected; callers surface it as an
+     * error rather than crashing).
+     */
+    fun create(
+        vault: Vault,
+        passphrase: CharArray,
+        keyFileMaterial: ByteArray?,
+        iterations: Int = Crypto.DEFAULT_ITERATIONS
+    ): Created? {
+        val salt = Crypto.newSalt()
+        val keys = deriveKeys(passphrase, keyFileMaterial, salt, iterations, keyFileMaterial != null)
+        return try {
+            val bytes = sealWithKeys(vault, null, keys)
+            val check = openPayloadWithKeys(bytes, keys)
+            if (check is PayloadResult.Success) {
+                val reopened = try {
+                    ModelSerializer.vaultFromJson(String(check.payload, Charsets.UTF_8))
+                } catch (t: Throwable) {
+                    null
+                }
+                if (reopened == null) {
+                    keys.wipe()
+                    null
+                } else {
+                    Created(bytes, keys).also { it.vault = reopened }
+                }
+            } else {
+                keys.wipe()
+                null
+            }
+        } catch (t: Throwable) {
+            keys.wipe()
+            null
+        }
+    }
+
+    /**
      * Seals an arbitrary payload inside a container whose header advertises
      * [vault]'s metadata.  Used for companion encrypted files (for example the
      * activity log) that must be protected by exactly the same construction.

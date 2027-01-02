@@ -39,13 +39,19 @@
    "id": "F",
    "name": "Real rendered screenshots (light/dark/AMOLED), interaction recording, before/after",
    "status": "done",
-   "note": "31 rendered PNGs in docs/design/screens (onboarding x3 themes, lock x3, 15 tab frames across dark/light/AMOLED including scrolled bottom-of-tab frames, generator sheet, context menu, 3 optical tiers, authenticator, new-item picker, item editor, manual OTP) + contact-themes/tiers/screens sheets + nimbus-capture-report.txt. Every frame inspected; real UI bugs found and fixed from them: doubled top inset + oversized display title on onboarding, clipped secondary button label, generator sheet without a close control, shell FAB ghosting over the lock screen, and the shell (floating nav bar + FAB) left painted underneath every pushed screen."
+   "note": "31 rendered PNGs in docs/design/screens (onboarding x3 themes, lock x3, 15 tab frames across dark/light/AMOLED including scrolled bottom-of-tab frames, generator sheet, context menu, 3 optical tiers, authenticator, new-item picker, item editor, manual OTP) + contact-themes/tiers/screens sheets + nimbus-capture-report.txt. Every frame inspected; real UI bugs found and fixed from them: doubled top inset + oversized display title on onboarding, clipped secondary button label, generator sheet without a close control, shell FAB ghosting over the lock screen, and the shell (floating nav bar + FAB) left painted underneath every pushed screen. 2nd pass (iOS-like materials): replaced the clipped specular band and in-bounds shadow gradient with flat fills, hairline borders and a real outer soft shadow (Material.drawSoftShadow, 8 concentric rings, no RenderEffect); shell content now clears the floating nav+FAB (176dp bottom pad) and the floating shell is the topmost frame child so list rows no longer paint through the nav."
   },
   {
    "id": "G",
    "name": "Performance measurement + final verification (328 host + 75 device)",
    "status": "done",
    "note": "Host 328/328 after every commit. Device suite 75/75 green (run 53147612189). Perf measured on the API 35 emulator (swiftshader, 320x640, FULL tier, frame draw at 0.5 scale): Home 3.84 ms median frame / 5.28 ms p90; Vault 5.54 / 6.62; Settings 4.62 / 11.83. Interaction recording captured (nimbus-interaction.mp4). Numbers published by CI in docs/design/screens/nimbus-capture-report.txt."
+  },
+  {
+   "id": "H",
+   "name": "iOS-like material pass + create-vault freeze/crash fix",
+   "status": "done",
+   "note": "Tap on 'Create vault' froze the UI thread for several seconds (three 600 000-iteration PBKDF2 passes on the main thread: seal, store re-open check, then a second full load to enter the shell) - the system ANR dialog made it read as a crash. Fixed by (1) reusing one initialised Mac per PBKDF2 call (measured 9x faster, byte-identical output, 328/328 host tests), (2) VaultCodec.create/VaultStore.create derive keys once, seal, prove-open and return the live session keys, (3) showCreateVault runs the create on a worker thread with the button disabled and a status line, catches any Throwable (including key-file failures) and surfaces the message in the form; the restore and re-key flows were given the same single-derivation treatment."
   }
  ],
  "verification": {
@@ -53,7 +59,7 @@
    "passed": 328,
    "total": 328,
    "status": "green",
-   "note": "re-run after every commit in this arc; last run on fab3bd5"
+   "note": "re-run after every commit in this arc; last run on the iOS-material + create-vault-fix commit"
   },
   "deviceTests": {
    "passed": 75,
@@ -404,25 +410,25 @@
   "policy": "Only skills actually fetched and read in this session are listed; nothing is inferred or credited speculatively.",
   "consulted": [
    {
-    "name": "android/skills — system/edge-to-edge",
+    "name": "android/skills \u2014 system/edge-to-edge",
     "url": "https://github.com/android/skills",
     "read": "SKILL.md (Compose-only prerequisites: enableEdgeToEdge, insets, adjustResize)",
     "applied": "Partly: windowSoftInputMode=adjustResize was already set; insets/status-bar handling followed for framework views, Compose-only steps marked not applicable."
    },
    {
-    "name": "android/skills — jetpack-compose/jetpack-compose-performance",
+    "name": "android/skills \u2014 jetpack-compose/jetpack-compose-performance",
     "url": "https://github.com/android/skills",
     "read": "SKILL.md headline rules (phase deferral, read-before-write, no redundant state, stability trade-offs)",
     "applied": "Principles only (no Compose in this app): defer work out of the per-frame path, avoid re-allocating drawables during draw, keep animation state out of the view-build path."
    },
    {
-    "name": "android/skills — performance/anr-audit-and-fix",
+    "name": "android/skills \u2014 performance/anr-audit-and-fix",
     "url": "https://github.com/android/skills",
     "read": "SKILL.md (prove the executing thread, prove the call blocks)",
     "applied": "Yes: all NIMBUS animation and tier detection avoids blocking work on the main thread; backdrop drift is a Choreographer callback only."
    },
    {
-    "name": "android/skills — migration/ios-to-android",
+    "name": "android/skills \u2014 migration/ios-to-android",
     "url": "https://github.com/android/skills",
     "read": "SKILL.md header (scope modes, Compose target)",
     "applied": "No: it targets Compose/SwiftUI ports; this app is framework-View only (see docs/ARCHITECTURE.md 'Why not Compose?'). Recorded as read but not applied."
@@ -442,7 +448,7 @@
    {
     "name": "opiumfive/Liquid-glass-android",
     "url": "https://github.com/opiumfive/Liquid-glass-android",
-    "read": "README, LICENSE (MIT+NC — incompatible with this repo's licence, so no code reused), LiquidShaders.java and LiquidGlassConfig.java (Kawase blur, refraction SDF, device tier table)",
+    "read": "README, LICENSE (MIT+NC \u2014 incompatible with this repo's licence, so no code reused), LiquidShaders.java and LiquidGlassConfig.java (Kawase blur, refraction SDF, device tier table)",
     "applied": "Patterns only: tier table idea (HIGH/MID/LOW -> capture scale, level count) informs the FULL/BALANCED/LITE tiers. No shader or code copied."
    }
   ]

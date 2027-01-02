@@ -70,6 +70,7 @@ fun VaultApp.showShell(frame: FrameLayout) {
         initial = tab,
         onTabSelected = { target -> if (target != tab) goHome(target) }
     ).apply {
+        clipToPadding = false
         // Floating: 14dp gutters, lifted above the gesture bar.
         layoutParams = FrameLayout.LayoutParams(-1, Ui.dp(app, 72f), Gravity.BOTTOM).apply {
             marginStart = Ui.dp(app, 14f)
@@ -89,8 +90,7 @@ fun VaultApp.showShell(frame: FrameLayout) {
         includeFontPadding = false
         setTextColor(Ui.Colors.textOnAccent)
         typeface = Ui.typeface(400)
-        background = Material.accent(app, Nimbus.R_PILL)
-        elevation = Ui.dp(app, 6f).toFloat()
+        background = Material.accent(app, Nimbus.R_PILL, glow = true)
         press()
     }
     val fabWrap = FrameLayout(this).apply {
@@ -100,14 +100,13 @@ fun VaultApp.showShell(frame: FrameLayout) {
     shellFab = fab
     val fabLp = FrameLayout.LayoutParams(Ui.dp(this, 58f), Ui.dp(this, 58f), Gravity.END or Gravity.BOTTOM).apply {
         marginEnd = Ui.dp(app, 20f)
+        // Just above the floating nav bar (72dp tall, 12dp from the bottom).
         bottomMargin = Ui.dp(app, 100f)
     }
     fabWrap.addView(fab, fabLp)
     outer.addView(fabWrap)
-    frame.addView(outer)
 
-    // The content scroller for the selected tab.  Pre-created and appended as
-    // child 1 so render()'s "keep child 0" rule leaves it in place.
+    // The content scroller for the selected tab.
     val scroller = ScrollView(this).apply {
         isFillViewport = true
         isVerticalScrollBarEnabled = false
@@ -115,15 +114,24 @@ fun VaultApp.showShell(frame: FrameLayout) {
         layoutParams = FrameLayout.LayoutParams(-1, -1)
     }
     frame.addView(scroller)
+    // The floating shell (nav bar + FAB) is added AFTER the scroller so it is
+    // the topmost child: before this the scroller was added on top of it, which
+    // painted list rows straight through the translucent nav and sent taps in
+    // the nav's band to the list underneath instead of the tabs.
+    frame.addView(outer)
     val col = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         val pad = Ui.dp(app, 20f)
-        setPadding(pad, 0, pad, Ui.dp(app, 116f))
+        // Bottom inset: the floating nav occupies the last 84dp (72dp bar +
+        // 12dp margin) and the "+" FAB sits from 100dp to 158dp above the
+        // bottom edge.  Content must scroll clear of BOTH, or the last row is
+        // painted under the glass bar / behind the button.
+        setPadding(pad, 0, pad, Ui.dp(app, 176f))
         addView(safeAreaSpacer(12f))
     }
     scroller.addView(col)
-    // The shell's persistent children: [0] outer, [1] scroller, [2] flat content.
-    // A tab re-render fills [1]; a pushed screen replaces [1] with its own tree.
+    // A flat slot kept for any pre-NIMBUS caller that adds its own content to
+    // the frame; an empty view paints nothing.
     frame.addView(FrameLayout(this))
 
     fun setFab(icon: Icon?, onClick: (() -> Unit)?) {

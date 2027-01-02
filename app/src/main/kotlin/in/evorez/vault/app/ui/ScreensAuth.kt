@@ -172,9 +172,26 @@ fun VaultApp.showCreateVault(frame: FrameLayout) {
     val errorView = Text.body(this, "", 13f, Ui.Colors.danger)
     col.addView(spacer(8f))
     col.addView(errorView)
+    col.addView(spacer(4f))
+    val statusView = Text.body(this, "", 12.5f, Ui.Colors.textTertiary)
+    col.addView(statusView)
     col.addView(spacer(10f))
 
-    col.addView(primaryButton("Create vault") {
+    // Creating a vault runs PBKDF2-HMAC-SHA-256 with 600 000 iterations.  That
+    // is a deliberate, expensive key derivation: it used to run three times on
+    // the UI thread inside this click handler (seal, the store's re-open check,
+    // then the load to enter the shell), which froze the app for several
+    // seconds and left Android showing "not responding" — indistinguishable
+    // from a crash.  It now runs once, on a worker thread, with the button
+    // disabled and a visible status while it works; the result is applied on
+    // the main thread.
+    var creating = false
+    val backButton = secondaryButton("Back") { render { showOnboarding(it) } }.also {
+        it.layoutParams = LinearLayout.LayoutParams(-1, -2)
+    }
+    lateinit var createButton: TextView
+    createButton = primaryButton("Create vault") {
+        if (creating) return@primaryButton
         val name = nameField.text.toString().trim().ifEmpty { "Personal" }
         val pass = passField.text.toString()
         val confirm = confirmField.text.toString()
@@ -182,38 +199,74 @@ fun VaultApp.showCreateVault(frame: FrameLayout) {
             pass.length < 8 -> errorView.text = "Passphrase must be at least 8 characters."
             pass != confirm -> errorView.text = "The two passphrases do not match."
             else -> {
+                creating = true
+                errorView.text = ""
+                statusView.text = "Deriving keys and writing the vault…"
+                createButton.isEnabled = false
+                createButton.alpha = 0.6f
+                backButton.isEnabled = false
                 val vault = Vault(name = name)
-                val keyMaterial = if (useKeyFile) {
-                    val xml = KeyFile.generateXmlKeyFile()
-                    store.saveKeyFile(store.keyFileIdFor(vault.id), xml)
-                    KeyFile.readMaterial(xml)
-                } else null
-                val ok = store.save(vault, pass.toCharArray(), keyMaterial, Crypto.DEFAULT_ITERATIONS)
-                if (!ok) {
-                    errorView.text = "Could not write the vault file. Check device storage."
-                } else {
-                    AndroidCrypto.onboarded = true
-                    recordAndOpen(vault, pass, keyMaterial)
-                }
+                val passChars = pass.toCharArray()
+                val withKeyFile = useKeyFile
+                val material = app.store
+                // Pre-generate the key file off the main thread too: nothing
+                // about it depends on the KDF, but its parse can throw on an
+                // unexpected payload and that must not take down the UI.
+                Thread({
+                    var ok = false
+                    var failure = ""
+                    var created: `in`.evorez.vault.app.data.VaultStore.CreatedVault? = null
+                    try {
+                        val keyMaterial = if (withKeyFile) {
+                            val xml = KeyFile.generateXmlKeyFile()
+                            if (!material.saveKeyFile(material.keyFileIdFor(vault.id), xml)) {
+                                failure = "Could not write the key file. Check device storage."
+                                null
+                            } else {
+                                KeyFile.readMaterial(xml)
+                            }
+                        } else null
+                        if (failure.isEmpty()) {
+                            created = material.create(vault, passChars, keyMaterial, Crypto.DEFAULT_ITERATIONS)
+                            if (created == null) failure = "Could not write the vault file. Check device storage."
+                            ok = created != null
+                        }
+                    } catch (t: Throwable) {
+                        failure = "Could not create the vault: ${t.message ?: t.javaClass.simpleName}"
+                        ok = false
+                    } finally {
+                        java.util.Arrays.fill(passChars, '\u0000')
+                    }
+                    runOnUiThread {
+                        creating = false
+                        createButton.isEnabled = true
+                        createButton.alpha = 1f
+                        backButton.isEnabled = true
+                        statusView.text = ""
+                        val result = created
+                        if (!ok || result == null) {
+                            errorView.text = failure.ifEmpty { "Could not create the vault." }
+                        } else {
+                            AndroidCrypto.onboarded = true
+                            recordAndOpen(result.vault, result.keys)
+                        }
+                    }
+                }, "vault-create").start()
             }
         }
-    }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) })
+    }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) }
+    col.addView(createButton)
     col.addView(spacer(10f))
-    col.addView(secondaryButton("Back") { render { showOnboarding(it) } }.also {
-        it.layoutParams = LinearLayout.LayoutParams(-1, -2)
-    })
+    col.addView(backButton)
 }
 
-private fun VaultApp.recordAndOpen(vault: Vault, pass: String, keyMaterial: ByteArray?) {
-    val app = this
-    val opened = store.load(vault.id, pass.toCharArray(), keyMaterial)
-    when (opened) {
-        is VaultStore.LoadResult.Opened -> {
-            audit = AuditLog.record(audit, AuditLog.Event.VAULT_CREATED, vault.name)
-            onUnlocked(opened.vault, opened.keys)
-        }
-        else -> toast("Vault was written but could not be reopened: $opened")
-    }
+/**
+ * Enters the freshly created vault from the already-derived session keys: one
+ * PBKDF2 pass in total for the whole create flow, never a second one.
+ */
+private fun VaultApp.recordAndOpen(vault: Vault, keys: VaultCodec.SessionKeys) {
+    audit = AuditLog.record(audit, AuditLog.Event.VAULT_CREATED, vault.name)
+    onUnlocked(vault, keys)
 }
 
 fun VaultApp.showLock(frame: FrameLayout) {
@@ -487,17 +540,19 @@ fun VaultApp.showRestorePassphrase(frame: FrameLayout) {
             is VaultCodec.OpenKeysResult.Success -> {
                 val restored = `in`.evorez.vault.core.io.ImportExport.restoreAsNewVault(result.vault, result.vault.name + " (restored)")
                 val ok = store.saveWithKeys(restored, result.keys)
-                result.keys.wipe()
                 if (!ok) {
+                    result.keys.wipe()
                     errorView.text = "Could not write the restored vault."
                 } else {
                     pendingRestoreBytes?.let { `in`.evorez.vault.core.util.Bytes.wipe(it) }
                     pendingRestoreBytes = null
                     pendingRestoreName = ""
                     record(AuditLog.Event.RESTORE_APPLIED, restored.name, "${restored.items.size} items")
-                    val opened = store.load(restored.id, pass.toCharArray(), null)
-                    if (opened is VaultStore.LoadResult.Opened) onUnlocked(opened.vault, opened.keys)
-                    else errorView.text = "Restored but could not reopen."
+                    // The keys that just verified the backup opened and sealed
+                    // the restored vault are the same session keys: enter the
+                    // vault with them instead of running a second PBKDF2 pass
+                    // on the UI thread just to reopen what we just wrote.
+                    onUnlocked(restored, result.keys)
                 }
             }
             is VaultCodec.OpenKeysResult.WrongPassphrase -> errorView.text = "Wrong passphrase for this backup."

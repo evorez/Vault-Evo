@@ -53,6 +53,16 @@ object Crypto {
 
     /**
      * PBKDF2-HMAC-SHA-256 (RFC 8018). `password` is treated as raw bytes.
+     *
+     * The inner loop reuses one initialised [Mac]: `Mac.doFinal` resets the
+     * instance back to its post-`init` state, so each iteration is exactly one
+     * HMAC pass over 32 bytes.  Calling `Mac.getInstance` + `init` +
+     * `hmacSha256` per iteration (as this used to) allocated two objects and
+     * re-expanded the key 600 000 times per block; measured on the host JVM
+     * that was ~1.6 s per derivation instead of ~0.15 s, and because vault
+     * creation ran three derivations on the UI thread the tap on "Create
+     * vault" looked like a crash.  The output is unchanged: the RFC test
+     * vectors in the host suite pin it byte-for-byte.
      */
     fun pbkdf2(
         password: ByteArray,
@@ -65,6 +75,8 @@ object Crypto {
         val hLen = 32
         val blocks = (outputBytes + hLen - 1) / hLen
         val out = ByteArray(blocks * hLen)
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(password, "HmacSHA256"))
         for (block in 1..blocks) {
             val saltBlock = salt + byteArrayOf(
                 (block ushr 24).toByte(),
@@ -72,10 +84,10 @@ object Crypto {
                 (block ushr 8).toByte(),
                 block.toByte()
             )
-            var u = hmacSha256(password, saltBlock)
+            var u = mac.doFinal(saltBlock)
             val t = u.copyOf()
             for (i in 1 until iterations) {
-                u = hmacSha256(password, u)
+                u = mac.doFinal(u)
                 for (j in t.indices) t[j] = (t[j].toInt() xor u[j].toInt()).toByte()
             }
             System.arraycopy(t, 0, out, (block - 1) * hLen, hLen)

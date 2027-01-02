@@ -200,12 +200,12 @@ class NimbusChip(context: Context, label: String, selected: Boolean = false) : T
     }
 
     override fun onDraw(canvas: Canvas) {
-        val r = Ui.dp(context, Nimbus.R_CHIP).toFloat()
-        fill.color = Ui.mix(Ui.Colors.glassFill, Ui.Colors.accent, morph)
+        val r = shape.height() / 2f
+        fill.color = Ui.mix(Ui.Colors.glassFillStrong, Ui.Colors.accent, morph)
         canvas.drawRoundRect(shape, r, r, fill)
         if (OpticalTiers.current != OpticalTier.LITE) {
-            rim.color = Ui.mix(Ui.Colors.glassStroke, Ui.alpha(Color.WHITE, 0.22f), morph)
-            rim.strokeWidth = Ui.dp(context, 1f).toFloat()
+            rim.color = Ui.mix(Ui.Colors.glassStroke, Ui.alpha(Color.WHITE, 0.28f), morph)
+            rim.strokeWidth = maxOf(1f, context.resources.displayMetrics.density * 0.75f)
             canvas.drawRoundRect(shape, r, r, rim)
         }
         super.onDraw(canvas)
@@ -247,7 +247,7 @@ class NimbusCard(context: Context, radiusDp: Float = Nimbus.R_CARD, elevated: Bo
                     animate().cancel()
                     animate().scaleX(0.985f).scaleY(0.985f).setDuration(110L)
                         .setInterpolator(Motion.easeOut).start()
-                    highlight = 0.06f; invalidate()
+                    highlight = 0.05f; invalidate()
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     animate().cancel()
@@ -272,30 +272,46 @@ class NimbusCard(context: Context, radiusDp: Float = Nimbus.R_CARD, elevated: Bo
     override fun dispatchDraw(canvas: Canvas) {
         if (drawBody) {
             val r = Ui.dp(context, radiusDp).toFloat()
+            val tier = OpticalTiers.current
+            // A flat, uniform iOS-style grouped fill.  The old NIMBUS card
+            // painted a lighter "specular" band across the top third of the
+            // body — with a translucent fill over a dark aurora that produced
+            // the hard horizontal seam ("reflection") every card showed.
             val fill = if (accentTint != 0) {
-                Ui.mix(Ui.Colors.glassFill, accentTint, 0.18f)
-            } else Ui.Colors.glassFill
+                Ui.mix(Ui.Colors.glassFill, accentTint, 0.14f)
+            } else if (elevated) Ui.Colors.glassFillStrong else Ui.Colors.glassFill
+            // Soft outer shadow first, drawn around (and mostly outside) the
+            // card bounds, so the body paints over its inner edge and the
+            // shadow only ever appears OUTSIDE the card.  Ancestors clip only
+            // to their own bounds, so the 20dp gutter shows it in full.
+            if (elevated && tier == OpticalTier.FULL) {
+                Material.drawSoftShadow(
+                    canvas,
+                    rect.left, rect.top, rect.right, rect.bottom,
+                    r, Ui.dp(context, 8f).toFloat(), Ui.dp(context, 2f).toFloat(),
+                    Ui.alpha(Ui.Colors.shadow, if (Ui.Colors.isLight) 0.15f else 0.40f)
+                )
+            }
             paint.style = Paint.Style.FILL
             paint.color = fill
             canvas.drawRoundRect(rect, r, r, paint)
-            if (OpticalTiers.current == OpticalTier.FULL) {
-                // Top specular crescent: a thin lighter band clipped to the top
-                // third of the card.
-                paint.color = Ui.Colors.specular
-                canvas.save()
-                canvas.clipRect(rect.left, rect.top, rect.right, rect.top + height * 0.34f)
-                canvas.drawRoundRect(rect, r, r, paint)
-                canvas.restore()
-            }
+            // Pressed state: a subtle white wash over the whole body (not a
+            // clipped band), spring-returned on release.
             if (highlight > 0f) {
-                paint.color = Ui.Colors.specular
+                paint.color = Color.WHITE
                 paint.alpha = (highlight * 255).toInt().coerceIn(0, 255)
                 canvas.drawRoundRect(rect, r, r, paint)
                 paint.alpha = 255
             }
-            stroke.color = if (accentTint != 0) Ui.alpha(accentTint, 0.42f) else Ui.Colors.glassStroke
-            stroke.strokeWidth = Ui.dp(context, 1f).toFloat()
-            canvas.drawRoundRect(rect, r, r, stroke)
+            if (tier != OpticalTier.LITE) {
+                val half = maxOf(1f, context.resources.displayMetrics.density * 0.5f) / 2f
+                stroke.color = if (accentTint != 0) Ui.alpha(accentTint, 0.42f) else Ui.Colors.glassStroke
+                stroke.strokeWidth = half * 2f
+                canvas.drawRoundRect(
+                    rect.left + half, rect.top + half, rect.right - half, rect.bottom - half,
+                    maxOf(0f, r - half), maxOf(0f, r - half), stroke
+                )
+            }
         }
         super.dispatchDraw(canvas)
     }
@@ -423,17 +439,11 @@ class NimbusSwitch(context: Context) : android.widget.CheckBox(context) {
         val w = Ui.dp(context, 52f).toFloat()
         rect.set(left, top, left + w, top + h)
 
-        val off = if (Ui.Colors.isLight) 0xFF8A8FA6.toInt() else 0xFF3A3D50.toInt()
+        // iOS systemGreengray-style track: one flat colour, no rim sheen.
+        val off = if (Ui.Colors.isLight) 0xFFE3E3E8.toInt() else 0xFF39393D.toInt()
         val on = Ui.Colors.accent
         track.color = Ui.mix(off, on, fraction)
         canvas.drawRoundRect(rect, h / 2f, h / 2f, track)
-        if (OpticalTiers.current != OpticalTier.LITE) {
-            track.style = Paint.Style.STROKE
-            track.color = Ui.alpha(Color.WHITE, if (Ui.Colors.isLight) 0.35f else 0.10f)
-            track.strokeWidth = Ui.dp(context, 1f).toFloat()
-            canvas.drawRoundRect(rect, h / 2f, h / 2f, track)
-            track.style = Paint.Style.FILL
-        }
 
         val thumbD = Ui.dp(context, 24f).toFloat()
         val stretch = Ui.dp(context, 7f) * pressedStretch
@@ -445,8 +455,12 @@ class NimbusSwitch(context: Context) : android.widget.CheckBox(context) {
         val rx = thumbD / 2f + stretch / 2f
         val ry = thumbD / 2f
         val sx = cx + (if (isChecked) 1f else -1f) * stretch * 0.35f
-        thumbShadow.color = Ui.alpha(Color.BLACK, 0.28f)
-        rect.set(sx - rx, cy - ry + Ui.dp(context, 1.5f), sx + rx, cy + ry + Ui.dp(context, 1.5f))
+        // Two stacked translucent discs read as a soft shadow under the knob.
+        thumbShadow.color = Ui.alpha(Color.BLACK, 0.10f)
+        rect.set(sx - rx - Ui.dp(context, 1.5f), cy - ry + Ui.dp(context, 2f), sx + rx + Ui.dp(context, 1.5f), cy + ry + Ui.dp(context, 2f))
+        canvas.drawRoundRect(rect, ry + Ui.dp(context, 1.5f), ry + Ui.dp(context, 1.5f), thumbShadow)
+        thumbShadow.color = Ui.alpha(Color.BLACK, 0.16f)
+        rect.set(sx - rx, cy - ry + Ui.dp(context, 1f), sx + rx, cy + ry + Ui.dp(context, 1f))
         canvas.drawRoundRect(rect, ry, ry, thumbShadow)
         thumb.color = Color.WHITE
         rect.set(sx - rx, cy - ry, sx + rx, cy + ry)
@@ -739,16 +753,27 @@ class NimbusSegmented(
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val rect = RectF()
         override fun onDraw(canvas: Canvas) {
+            // iOS segmented-control thumb: flat accent fill with a soft outer
+            // shadow, no half-height white band across the lens.
+            rect.set(0f, 0f, width.toFloat(), height.toFloat())
+            val r = height / 2f
+            val spread = if (OpticalTiers.current == OpticalTier.FULL) Ui.dp(context, 5f).toFloat() else 0f
+            if (spread > 0f) {
+                val rings = 6
+                val w = spread / rings
+                paint.strokeWidth = w
+                for (i in rings downTo 1) {
+                    val e = w * (i - 0.5f)
+                    rect.set(-e, -e + Ui.dp(context, 1f), width + e, height + e + Ui.dp(context, 1f))
+                    paint.style = Paint.Style.STROKE
+                    paint.color = Ui.alpha(Ui.Colors.shadow, 0.07f)
+                    canvas.drawRoundRect(rect, r + e, r + e, paint)
+                }
+                paint.style = Paint.Style.FILL
+            }
             rect.set(0f, 0f, width.toFloat(), height.toFloat())
             paint.color = Ui.Colors.accent
-            canvas.drawRoundRect(rect, height / 2f, height / 2f, paint)
-            if (OpticalTiers.current == OpticalTier.FULL) {
-                paint.color = Ui.alpha(Color.WHITE, 0.22f)
-                canvas.save()
-                canvas.clipRect(0f, 0f, width.toFloat(), height * 0.5f)
-                canvas.drawRoundRect(rect, height / 2f, height / 2f, paint)
-                canvas.restore()
-            }
+            canvas.drawRoundRect(rect, r, r, paint)
         }
     }
 }
@@ -803,23 +828,21 @@ class NimbusField(context: Context, hintText: String, private val multiline: Boo
 
     override fun onDraw(canvas: Canvas) {
         val r = Ui.dp(context, Nimbus.R_FIELD).toFloat()
+        // Flat iOS-style field fill (systemGray6-ish on light, a quiet lifted
+        // black on dark), tinted toward the accent as the field takes focus.
         body.color = Ui.mix(
-            if (Ui.Colors.isLight) 0xFFF4F6FC.toInt() else 0xFF161824.toInt(),
-            Ui.Colors.accent, 0.06f * focusAmount
+            Ui.mix(
+                if (Ui.Colors.isLight) 0xFFF2F2F7.toInt() else 0xFF1C1C22.toInt(),
+                Ui.Colors.glassFillStrong, if (Ui.Colors.isLight) 0.30f else 0.55f
+            ),
+            Ui.Colors.accent, 0.08f * focusAmount
         )
         canvas.drawRoundRect(rect, r, r, body)
-        if (OpticalTiers.current == OpticalTier.FULL) {
-            body.color = Ui.alpha(Ui.Colors.specular, if (Ui.Colors.isLight) 0.5f else 0.10f)
-            canvas.save()
-            canvas.clipRect(rect.left, rect.top, rect.right, rect.top + height * 0.4f)
-            canvas.drawRoundRect(rect, r, r, body)
-            canvas.restore()
-        }
         ring.color = Ui.mix(
-            if (Ui.Colors.isLight) 0x220A0C1C else 0x26FFFFFF,
+            if (Ui.Colors.isLight) 0x1F0A0C1C else 0x24FFFFFF,
             Ui.Colors.accent, focusAmount
         )
-        ring.strokeWidth = Ui.dp(context, 1f + 1.2f * focusAmount).toFloat()
+        ring.strokeWidth = maxOf(1f, context.resources.displayMetrics.density * (0.75f + 0.75f * focusAmount))
         canvas.drawRoundRect(rect, r, r, ring)
         // Focus glow: the ring expands 3dp outward and brightens as the field
         // gains focus, so the active field reads from across the room.

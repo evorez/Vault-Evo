@@ -55,22 +55,22 @@ object Ui {
         val background: Int
             get() = when (mode) {
                 THEME_AMOLED -> 0xFF000000.toInt()
-                THEME_LIGHT -> 0xFFF2F4FA.toInt()
-                else -> 0xFF08080D.toInt()
+                THEME_LIGHT -> 0xFFF2F2F7.toInt()
+                else -> 0xFF0A0A0F.toInt()
             }
 
         val backgroundTop: Int
             get() = when (mode) {
                 THEME_AMOLED -> 0xFF000000.toInt()
-                THEME_LIGHT -> 0xFFFAFBFF.toInt()
-                else -> 0xFF0D0E17.toInt()
+                THEME_LIGHT -> 0xFFF8F8FC.toInt()
+                else -> 0xFF101017.toInt()
             }
 
         val backgroundBottom: Int
             get() = when (mode) {
                 THEME_AMOLED -> 0xFF000000.toInt()
-                THEME_LIGHT -> 0xFFE4E8F4.toInt()
-                else -> 0xFF05050A.toInt()
+                THEME_LIGHT -> 0xFFE9E9EF.toInt()
+                else -> 0xFF07070A.toInt()
             }
 
         /** Opaque raised surface (cards inside sheets, dense panels). */
@@ -88,55 +88,75 @@ object Ui {
                 else -> 0xFF1C1D29.toInt()
             }
 
-        /** Translucent glass fill used by cards and controls. */
+        /**
+         * Flat translucent fill used by cards and controls.
+         *
+         * iOS-like grouped cards are a single uniform fill over the canvas, not
+         * a gradient: the old NIMBUS glass painted a white specular band across
+         * the top 34 % of every card, which read as a grey slab with a hard
+         * seam through the middle of the list.
+         */
         val glassFill: Int
             get() = when (mode) {
-                THEME_LIGHT -> 0xB8FFFFFF.toInt()
-                THEME_AMOLED -> 0x14FFFFFF
-                else -> 0x17FFFFFF
+                THEME_LIGHT -> 0xE6FFFFFF.toInt()
+                THEME_AMOLED -> 0x12FFFFFF
+                else -> 0x14FFFFFF
             }
 
+        /** Slightly brighter fill for floating bars and sheets. */
         val glassFillStrong: Int
             get() = when (mode) {
-                THEME_LIGHT -> 0xD9FFFFFF.toInt()
-                THEME_AMOLED -> 0x1FFFFFFF
-                else -> 0x24FFFFFF
+                THEME_LIGHT -> 0xF5FFFFFF.toInt()
+                THEME_AMOLED -> 0x1CFFFFFF
+                else -> 0x1FFFFFFF
             }
 
+        /** Hairline border: 0.5dp, ~10 % white (dark) / ~7 % black (light). */
         val glassStroke: Int
             get() = when (mode) {
-                THEME_LIGHT -> 0x1F0A0C1C
-                THEME_AMOLED -> 0x24FFFFFF
-                else -> 0x24FFFFFF
+                THEME_LIGHT -> 0x120A0C1C
+                THEME_AMOLED -> 0x1AFFFFFF
+                else -> 0x1AFFFFFF
             }
 
         val glassStrokeStrong: Int
             get() = when (mode) {
-                THEME_LIGHT -> 0x330A0C1C
-                THEME_AMOLED -> 0x38FFFFFF
-                else -> 0x3AFFFFFF
-            }
-
-        /** Specular top-edge highlight that makes a surface read as glass. */
-        val specular: Int
-            get() = when (mode) {
-                THEME_LIGHT -> 0xE6FFFFFF.toInt()
-                THEME_AMOLED -> 0x1AFFFFFF
+                THEME_LIGHT -> 0x1C0A0C1C
+                THEME_AMOLED -> 0x26FFFFFF
                 else -> 0x26FFFFFF
             }
 
-        /** Bottom rim light. */
+        /**
+         * Kept for the aurora touch highlight only.  Surfaces no longer paint
+         * a specular band — that was the "reflection" seam across the top of
+         * every card.
+         */
+        val specular: Int
+            get() = when (mode) {
+                THEME_LIGHT -> 0x59FFFFFF
+                THEME_AMOLED -> 0x12FFFFFF
+                else -> 0x14FFFFFF
+            }
+
+        /** Faint bottom rim, used only where a surface needs separating. */
         val rim: Int
             get() = when (mode) {
-                THEME_LIGHT -> 0x140A0C1C
-                THEME_AMOLED -> 0x10FFFFFF
-                else -> 0x14FFFFFF
+                THEME_LIGHT -> 0x0A0A0C1C
+                THEME_AMOLED -> 0x0AFFFFFF
+                else -> 0x0AFFFFFF
             }
 
         val divider: Int
             get() = when (mode) {
-                THEME_LIGHT -> 0x140A0C1C
-                else -> 0x1AFFFFFF
+                THEME_LIGHT -> 0x1F000000
+                else -> 0x24FFFFFF
+            }
+
+        /** Soft outer shadow (dark) — iOS-like elevation, never painted inside a card. */
+        val shadow: Int
+            get() = when (mode) {
+                THEME_LIGHT -> 0xFF0A0C1C.toInt()
+                else -> 0xFF000000.toInt()
             }
 
         val textPrimary: Int
@@ -162,10 +182,10 @@ object Ui {
         val scrim: Int
             get() = if (mode == THEME_LIGHT) 0x66090B18 else 0xB305060B.toInt()
 
-        /** Aurora glow colours painted behind every screen. */
-        val auroraA: Int get() = alpha(accent, if (mode == THEME_LIGHT) 0.30f else 0.34f)
-        val auroraB: Int get() = alpha(ACCENT_TEAL, if (mode == THEME_LIGHT) 0.22f else 0.20f)
-        val auroraC: Int get() = alpha(ACCENT_ROSE, if (mode == THEME_LIGHT) 0.18f else 0.16f)
+        /** Aurora glow colours painted behind every screen (kept quiet). */
+        val auroraA: Int get() = alpha(accent, if (mode == THEME_LIGHT) 0.20f else 0.22f)
+        val auroraB: Int get() = alpha(ACCENT_TEAL, if (mode == THEME_LIGHT) 0.14f else 0.12f)
+        val auroraC: Int get() = alpha(ACCENT_ROSE, if (mode == THEME_LIGHT) 0.11f else 0.10f)
     }
 
     // ----------------------------------------------------------------- utils
@@ -243,12 +263,12 @@ object Ui {
 /** Radii, spacing and type scale shared by every NIMBUS component. */
 object Nimbus {
     const val R_PILL = 999f
-    const val R_CHIP = 14f
-    const val R_CONTROL = 16f
-    const val R_FIELD = 18f
-    const val R_CARD = 22f
-    const val R_PANEL = 26f
-    const val R_SHEET = 30f
+    const val R_CHIP = 12f
+    const val R_CONTROL = 14f
+    const val R_FIELD = 16f
+    const val R_CARD = 20f
+    const val R_PANEL = 24f
+    const val R_SHEET = 28f
 
     const val S1 = 4f
     const val S2 = 8f
@@ -269,12 +289,19 @@ object Text {
             typeface = Ui.typeface(700)
             includeFontPadding = false
             setLineSpacing(0f, 1.08f)
+            // SF-style slight negative tracking on larger text.
+            letterSpacing = when {
+                size >= 28f -> -0.025f
+                size >= 20f -> -0.018f
+                size >= 16f -> -0.010f
+                else -> 0f
+            }
         }
 
     /** Large iOS-style section display heading with tight tracking. */
     fun display(c: Context, text: String, size: Float = 32f, color: Int = Ui.Colors.textPrimary): TextView =
         title(c, text, size, color).apply {
-            letterSpacing = -0.02f
+            letterSpacing = -0.028f
         }
 
     fun body(c: Context, text: String, size: Float = 14.5f, color: Int = Ui.Colors.textSecondary): TextView =
@@ -286,12 +313,19 @@ object Text {
             setLineSpacing(Ui.dp(c, 2f).toFloat(), 1.18f)
         }
 
+    /**
+     * iOS-style secondary label.  The token was originally a tracked-out
+     * uppercase "kicker"; on iOS the equivalent is plain sentence-case text in
+     * the secondary colour, which is calmer and reads better as a section
+     * header.  The label is kept exactly as passed (callers already pass
+     * short headings such as "Vault status").
+     */
     fun label(c: Context, text: String, color: Int = Ui.Colors.textTertiary): TextView =
         TextView(c).apply {
-            this.text = text.uppercase()
-            textSize = 11f
+            this.text = text
+            textSize = 13f
             setTextColor(color)
-            letterSpacing = 0.12f
+            letterSpacing = 0.01f
             typeface = Ui.typeface(600)
             includeFontPadding = false
         }

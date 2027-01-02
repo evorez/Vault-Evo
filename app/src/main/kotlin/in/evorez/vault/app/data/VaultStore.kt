@@ -107,11 +107,41 @@ class VaultStore(context: Context) {
         keyFileMaterial: ByteArray? = null,
         iterations: Int = Crypto.DEFAULT_ITERATIONS
     ): Boolean {
-        val bytes = VaultCodec.seal(vault, passphrase, keyFileMaterial, iterations)
-        // Re-open what we are about to commit: an unopenable vault must never
-        // replace a working one.
-        if (VaultCodec.open(bytes, passphrase, keyFileMaterial) !is VaultCodec.OpenResult.Success) return false
-        return atomicWrite(vaultFile(vault.id), bytes)
+        val created = VaultCodec.create(vault, passphrase, keyFileMaterial, iterations) ?: return false
+        return try {
+            atomicWrite(vaultFile(vault.id), created.bytes)
+        } finally {
+            // The caller did not get the keys back from this overload; they
+            // are wiped here as soon as the write has been committed.
+            created.keys.wipe()
+        }
+    }
+
+    /** Result of [create]: the opened vault and the live session keys. */
+    class CreatedVault(
+        val vault: Vault,
+        val keys: VaultCodec.SessionKeys
+    )
+
+    /**
+     * Creates a brand-new vault: derives the keys once, seals, proves the bytes
+     * open, writes atomically and hands back the live session so the caller can
+     * unlock without a second PBKDF2 pass.  Null means nothing was written.
+     */
+    fun create(
+        vault: Vault,
+        passphrase: CharArray,
+        keyFileMaterial: ByteArray? = null,
+        iterations: Int = Crypto.DEFAULT_ITERATIONS
+    ): CreatedVault? {
+        val created = VaultCodec.create(vault, passphrase, keyFileMaterial, iterations) ?: return null
+        val ok = atomicWrite(vaultFile(vault.id), created.bytes)
+        val opened = created.vault
+        if (!ok || opened == null) {
+            created.keys.wipe()
+            return null
+        }
+        return CreatedVault(opened, created.keys)
     }
 
     /**

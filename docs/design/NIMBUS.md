@@ -27,9 +27,40 @@ forced for verification (`OpticalTiers.override`) so CI can capture every tier.
 
 | Tier | Detected when | What is drawn |
 | --- | --- | --- |
-| `FULL` | not low-RAM, ≥ 2 GB RAM, API ≥ 29 | translucent glass fill, top specular crescent, hairline rim, three-glow aurora drifting ambiently |
-| `BALANCED` | < 2 GB RAM, or API < 29 | translucent glass fill and rim (no specular crescent), two-glow aurora |
-| `LITE` | low-RAM device flag | flat tinted plates, single static aurora wash, **no invalidations at all** |
+| `FULL` | not low-RAM, ≥ 2 GB RAM, API ≥ 29 | flat translucent fill, hairline border, **soft outer drop shadow** on elevated surfaces (cards, nav bar, FAB, sheets), quiet three-glow aurora |
+| `BALANCED` | < 2 GB RAM, or API < 29 | flat translucent fill and hairline (no outer shadow), two-glow aurora |
+| `LITE` | low-RAM device flag | flat tinted plates with no border, single static aurora wash, **no invalidations at all** |
+
+### iOS-style materials (2nd pass)
+
+The first NIMBUS pass painted a diagonal gradient body *plus* a second
+"specular" layer clipped to the top third of every card, drawn at the same
+bounds as the body inside a `LayerDrawable`, plus a dark "shadow" gradient
+inside the card bounds.  Because the fill is translucent, that shadow layer
+showed *through* the card as a grey slab, and the clipped specular layer
+produced a visible horizontal seam across the top of every card — the
+"reflection" that read as broken.  The second pass replaces both:
+
+* **one flat fill per surface** — no diagonal gradient bodies, no clipped
+  specular bands anywhere (`NimbusCard`, `NimbusChip`, `NimbusSwitch`,
+  `NimbusSegmented`, `NimbusField`, `NimbusNav`'s lens, `Material.*`);
+* **hairline borders** — 1px at ~75–100 % alpha (0.5–1dp), `glassStroke`
+  10 % white on dark / 7 % black on light;
+* **real outer shadows** — `Material.drawSoftShadow` paints a stack of
+  concentric rounded-rect strokes that expand *outward* from the body edge
+  (8 rings, 6–14dp spread, 1–3dp drop) so it falls off gradually and only
+  ever appears outside the surface.  No `RenderEffect`, no bitmap, no
+  software layer.  Used by elevated cards, the nav bar, the FAB, sheets and
+  the segmented-control thumb;
+* **content clear of the floating chrome** — the shell's scroll column pads
+  176dp at the bottom so the last row scrolls above both the 72dp floating
+  nav (12dp from the bottom) and the "+" FAB (100–158dp), and the floating
+  shell is the topmost child of the frame so it is never painted under list
+  rows;
+* **iOS-like type** — system-weight titles with slight negative tracking on
+  ≥16sp, sentence-case section labels instead of tracked-out uppercase
+  kickers, `systemGroupedBackground`-style light canvas and `systemGray6`
+  style field fills.
 
 The tier is resolved once per process by `OpticalTiers.detect(context, totalRam,
 lowRam, apiLevel)` and can be forced with `OpticalTiers.override` (1/2/3) so CI

@@ -439,8 +439,12 @@ open class VaultApp : Activity() {
     fun rekeyVault(newPassphrase: CharArray, newKeyFileMaterial: ByteArray?, newKeyFileXml: ByteArray?): Boolean {
         val current = vault ?: return false
         val updated = current.copy(modifiedAt = System.currentTimeMillis())
-        val bytes = VaultCodec.seal(updated, newPassphrase, newKeyFileMaterial, Crypto.DEFAULT_ITERATIONS)
-        if (VaultCodec.open(bytes, newPassphrase, newKeyFileMaterial) !is VaultCodec.OpenResult.Success) return false
+        // One PBKDF2 derivation, not two: create() seals and proves the bytes
+        // open using the same derived keys, then wipes them because a re-key
+        // ends in a locked session (see below).
+        val created = VaultCodec.create(updated, newPassphrase, newKeyFileMaterial, Crypto.DEFAULT_ITERATIONS) ?: return false
+        val bytes = created.bytes
+        created.keys.wipe()
         val keyId = store.keyFileIdFor(current.id)
         if (newKeyFileXml != null && newKeyFileMaterial != null) {
             if (!store.saveKeyFile(keyId, newKeyFileXml)) return false

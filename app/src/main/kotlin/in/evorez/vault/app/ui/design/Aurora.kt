@@ -125,7 +125,7 @@ class AuroraView(context: Context) : View(context) {
         val cy1 = h * (0.06f + 0.07f * sin(phase * TWO_PI + 0.6f).toFloat())
         paint.shader = RadialGradient(
             cx1, cy1, w * 0.95f,
-            intArrayOf(Ui.Colors.auroraA, Ui.alpha(Ui.Colors.auroraA, 0.25f), Color.TRANSPARENT),
+            intArrayOf(Ui.Colors.auroraA, Ui.alpha(Ui.Colors.auroraA, 0.16f), Color.TRANSPARENT),
             floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, w, h, paint)
@@ -135,7 +135,7 @@ class AuroraView(context: Context) : View(context) {
         val cy2 = h * (0.34f + 0.10f * cos(phase * TWO_PI + 2.1f).toFloat())
         paint.shader = RadialGradient(
             cx2, cy2, w * 0.80f,
-            intArrayOf(Ui.Colors.auroraB, Ui.alpha(Ui.Colors.auroraB, 0.20f), Color.TRANSPARENT),
+            intArrayOf(Ui.Colors.auroraB, Ui.alpha(Ui.Colors.auroraB, 0.12f), Color.TRANSPARENT),
             floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, w, h, paint)
@@ -155,7 +155,7 @@ class AuroraView(context: Context) : View(context) {
         if (touchAmount > 0.01f && touchX >= 0f) {
             paint.shader = RadialGradient(
                 touchX, touchY, w * 0.42f,
-                intArrayOf(Ui.alpha(Ui.Colors.specular, 0.55f * touchAmount), Color.TRANSPARENT),
+                intArrayOf(Ui.alpha(Ui.Colors.specular, 0.30f * touchAmount), Color.TRANSPARENT),
                 floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
             )
             canvas.drawRect(0f, 0f, w, h, paint)
