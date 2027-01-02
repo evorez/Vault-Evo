@@ -371,10 +371,9 @@ class VisualCaptureTest {
             DeviceTestHarness.click(a, "Enter manually")
             DeviceTestHarness.awaitText(a, "ADD MANUALLY")
             capture(a, "09-manual-otp-dark")
-            // Back out of the pushed screens to the shell.
-            DeviceTestHarness.click(a, "Back")
-            DeviceTestHarness.idle()
-            DeviceTestHarness.click(a, "Back")
+            // Return to the shell deterministically (pushed screens differ in
+            // whether they offer a Back control; goHome always lands on a tab).
+            DeviceTestHarness.onMain { a.goHome(0) }
             DeviceTestHarness.idle()
             // New-item picker, then the Login editor.
             DeviceTestHarness.click(a, "+")
