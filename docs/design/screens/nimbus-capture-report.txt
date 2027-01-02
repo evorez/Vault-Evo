@@ -1,94 +1,113 @@
-NIMBUS capture report — run 53202410813 — commit 1996c2d636b8824b3625da0f5db9c3d8152ec2df
-generated 2027-01-01T22:59:38Z
+NIMBUS capture report — run 53215482923 — commit 9260f8a010808d783bddb52f5771227ec4a828e1
+generated 2027-01-02T00:51:21Z
 
 == collector diagnostics ==
-[nimbus] starting at 2027-01-01T21:31:02Z
+[nimbus] starting at 2027-01-01T23:22:42Z
 [nimbus] capturing screenshots and measuring frames
 [nimbus] capture 1/6: capturesOnboardingInEveryTheme
-[nimbus] capturesOnboardingInEveryTheme: Finished 1 tests on emulator-5554 - 15 BUILD SUCCESSFUL in 2m 48s 
+[nimbus] capturesOnboardingInEveryTheme: Finished 1 tests on emulator-5554 - 15 BUILD SUCCESSFUL in 3m 48s 
 [nimbus] app dir after capturesOnboardingInEveryTheme: run-as: unknown package: in.evorez.vault.agent2 
 [nimbus] capture 2/6: capturesLockScreenInEveryTheme
-[nimbus] capturesLockScreenInEveryTheme: Finished 1 tests on emulator-5554 - 15 BUILD SUCCESSFUL in 3m 6s 
+[nimbus] capturesLockScreenInEveryTheme: Finished 1 tests on emulator-5554 - 15 BUILD SUCCESSFUL in 1m 25s 
 [nimbus] app dir after capturesLockScreenInEveryTheme: run-as: unknown package: in.evorez.vault.agent2 
 [nimbus] capture 3/6: capturesEveryTabInEveryTheme
-[nimbus] capturesEveryTabInEveryTheme exited non-zero (continuing)
-[nimbus] capturesEveryTabInEveryTheme: emulator-5554 - 15 Tests 0/1 completed. (0 skipped) (0 failed) 
-[nimbus] app dir after capturesEveryTabInEveryTheme: ls: /storage/emulated/0/Android/data/in.evorez.vault.agent2/files/nimbus-shots: Permission denied 
+[nimbus] capturesEveryTabInEveryTheme: Finished 1 tests on emulator-5554 - 15 BUILD SUCCESSFUL in 4m 31s 
+[nimbus] app dir after capturesEveryTabInEveryTheme: run-as: unknown package: in.evorez.vault.agent2 
 [nimbus] capture 4/6: capturesGeneratorSheetAndContextMenu
-[nimbus] capturesGeneratorSheetAndContextMenu exited non-zero (continuing)
-[nimbus] capturesGeneratorSheetAndContextMenu: emulator-5554 - 15 Tests 0/1 completed. (0 skipped) (0 failed) 
-[nimbus] app dir after capturesGeneratorSheetAndContextMenu: ls: /storage/emulated/0/Android/data/in.evorez.vault.agent2/files/nimbus-shots: Permission denied 
+[nimbus] capturesGeneratorSheetAndContextMenu: Finished 1 tests on emulator-5554 - 15 BUILD SUCCESSFUL in 1m 15s 
+[nimbus] app dir after capturesGeneratorSheetAndContextMenu: run-as: unknown package: in.evorez.vault.agent2 
 [nimbus] capture 5/6: capturesTheThreeOpticalTiers
-[nimbus] capturesTheThreeOpticalTiers: Finished 1 tests on emulator-5554 - 15 BUILD SUCCESSFUL in 1m 10s 
+[nimbus] capturesTheThreeOpticalTiers: Finished 1 tests on emulator-5554 - 15 BUILD SUCCESSFUL in 1m 11s 
 [nimbus] app dir after capturesTheThreeOpticalTiers: run-as: unknown package: in.evorez.vault.agent2 
 [nimbus] capture 6/6: capturesAuthenticatorAndItemEditor
 [nimbus] capturesAuthenticatorAndItemEditor exited non-zero (continuing)
-[nimbus] capturesAuthenticatorAndItemEditor: emulator-5554 - 15 Tests 0/1 completed. (0 skipped) (0 failed) 
-[nimbus] app dir after capturesAuthenticatorAndItemEditor: ls: /storage/emulated/0/Android/data/in.evorez.vault.agent2/files/nimbus-shots: Permission denied 
+[nimbus] capturesAuthenticatorAndItemEditor: Finished 1 tests on emulator-5554 - 15 BUILD FAILED in 1m 5s 
+[nimbus] app dir after capturesAuthenticatorAndItemEditor: run-as: unknown package: in.evorez.vault.agent2 
 [nimbus] measuring frames
-[nimbus] perf suite exited non-zero (continuing)
-[nimbus] perf: 
+[nimbus] perf: Finished 1 tests on emulator-5554 - 15 BUILD SUCCESSFUL in 1m 49s 
 [nimbus] recording interaction
-[nimbus] interaction driver exited non-zero (continuing)
-[nimbus] pulled /sdcard/Android/data/in.evorez.vault.agent2/files/nimbus-shots: 0 file(s)
 [nimbus] run-as tar produced no archive
-[nimbus] pulled shared screenshots: 24 file(s)
-[nimbus] PNG files: 24
+[nimbus] pulled shared screenshots: 28 file(s)
+[nimbus] PNG files: 28
 [nimbus] MP4 files: 1
 [nimbus] TEST-emulator-5554: 
 
 == capture gradle logs (test outcomes) ==
 --- capture-capturesAuthenticatorAndItemEditor.log
 Starting 1 tests on emulator-5554 - 15
+in.evorez.vault.app.VisualCaptureTest > capturesAuthenticatorAndItemEditor[emulator-5554 - 15] [31mFAILED [0m
+	java.lang.AssertionError: No actionable view labelled 'Add entry' on screen. Present: [Home, Vault, Notes, Security, Settings, +, AUTHENTICATOR, One-time codes, Computed on-device with HMAC; nothing is sent anywhere., Scan QR code, Enter manually, Import QR from image, Manage groups, Export authenticator (encrypted), UNGROUPED, Synthetic GitHub, 902808, 29 s, 30 s period, Back]
+	at in.evorez.vault.app.DeviceTestHarness.button(DeviceTestHarness.kt:143)
+Finished 1 tests on emulator-5554 - 15
+> Task :app:connectedDebugAndroidTest FAILED
+> There were failing tests. See the report at: file:///home/runner/work/Vault-Evo/Vault-Evo/app/build/reports/androidTests/connected/debug/index.html
+* Exception is:
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:connectedDebugAndroidTest'.
+	at org.gradle.api.internal.tasks.execution.CatchExceptionTaskExecuter.execute(CatchExceptionTaskExecuter.java:36)
+Caused by: org.gradle.api.GradleException: There were failing tests. See the report at: file:///home/runner/work/Vault-Evo/Vault-Evo/app/build/reports/androidTests/connected/debug/index.html
+	at org.gradle.api.internal.tasks.execution.CatchExceptionTaskExecuter.execute(CatchExceptionTaskExecuter.java:36)
+BUILD FAILED in 1m 5s
 --- capture-capturesEveryTabInEveryTheme.log
 Starting 1 tests on emulator-5554 - 15
+Finished 1 tests on emulator-5554 - 15
+BUILD SUCCESSFUL in 4m 31s
 --- capture-capturesGeneratorSheetAndContextMenu.log
 Starting 1 tests on emulator-5554 - 15
+Finished 1 tests on emulator-5554 - 15
+BUILD SUCCESSFUL in 1m 15s
 --- capture-capturesLockScreenInEveryTheme.log
 Starting 1 tests on emulator-5554 - 15
 Finished 1 tests on emulator-5554 - 15
-BUILD SUCCESSFUL in 3m 6s
+BUILD SUCCESSFUL in 1m 25s
 --- capture-capturesOnboardingInEveryTheme.log
 Starting 1 tests on emulator-5554 - 15
 Finished 1 tests on emulator-5554 - 15
-BUILD SUCCESSFUL in 2m 48s
+BUILD SUCCESSFUL in 3m 48s
 --- capture-capturesTheThreeOpticalTiers.log
 Starting 1 tests on emulator-5554 - 15
 Finished 1 tests on emulator-5554 - 15
-BUILD SUCCESSFUL in 1m 10s
+BUILD SUCCESSFUL in 1m 11s
 --- capture-perf.log
 Starting 1 tests on emulator-5554 - 15
+Finished 1 tests on emulator-5554 - 15
+BUILD SUCCESSFUL in 1m 49s
 --- recording-run.log
 Starting 1 tests on emulator-5554 - 15
+Finished 1 tests on emulator-5554 - 15
+BUILD SUCCESSFUL in 1m 19s
 
 == artifacts ==
-total 4020
-drwxr-xr-x  3 runner runner   4096 Jan  1 22:24 .
-drwxr-xr-x 12 runner runner   4096 Jan  1 22:18 ..
--rw-r--r--  1 runner runner 169722 Jan  1 22:24 01-onboarding-amoled.png
--rw-r--r--  1 runner runner 187713 Jan  1 22:24 01-onboarding-dark.png
--rw-r--r--  1 runner runner 137387 Jan  1 22:24 01-onboarding-light.png
--rw-r--r--  1 runner runner 128913 Jan  1 22:24 02-lock-amoled.png
--rw-r--r--  1 runner runner 149716 Jan  1 22:24 02-lock-dark.png
--rw-r--r--  1 runner runner 144267 Jan  1 22:24 02-lock-light.png
--rw-r--r--  1 runner runner 178138 Jan  1 22:24 03-home-amoled.png
--rw-r--r--  1 runner runner 130294 Jan  1 22:24 03-home-dark-bottom.png
--rw-r--r--  1 runner runner 199319 Jan  1 22:24 03-home-dark.png
--rw-r--r--  1 runner runner 152414 Jan  1 22:24 03-home-light.png
--rw-r--r--  1 runner runner 155879 Jan  1 22:24 03-notes-amoled.png
--rw-r--r--  1 runner runner 160737 Jan  1 22:24 03-notes-dark.png
--rw-r--r--  1 runner runner 148549 Jan  1 22:24 03-notes-light.png
--rw-r--r--  1 runner runner 138734 Jan  1 22:24 03-security-dark-bottom.png
--rw-r--r--  1 runner runner 192186 Jan  1 22:24 03-security-dark.png
--rw-r--r--  1 runner runner 133008 Jan  1 22:24 03-settings-dark-bottom.png
--rw-r--r--  1 runner runner 178237 Jan  1 22:24 03-settings-dark.png
--rw-r--r--  1 runner runner 156760 Jan  1 22:24 03-vault-amoled.png
--rw-r--r--  1 runner runner 135844 Jan  1 22:24 03-vault-dark-bottom.png
--rw-r--r--  1 runner runner 193070 Jan  1 22:24 03-vault-dark.png
--rw-r--r--  1 runner runner 149288 Jan  1 22:24 03-vault-light.png
--rw-r--r--  1 runner runner 164001 Jan  1 22:24 06-home-tier-balanced.png
--rw-r--r--  1 runner runner 196572 Jan  1 22:24 06-home-tier-full.png
--rw-r--r--  1 runner runner 119958 Jan  1 22:24 06-home-tier-lite.png
--rw-r--r--  1 runner runner      0 Jan  1 21:31 nimbus-capture-status.txt
--rw-r--r--  1 runner runner 248814 Jan  1 22:24 nimbus-interaction.mp4
-drwxr-xr-x  9 runner runner   4096 Jan  1 22:18 reports
+total 4664
+drwxr-xr-x  3 runner runner   4096 Jan  1 23:39 .
+drwxr-xr-x 12 runner runner   4096 Jan  1 23:37 ..
+-rw-r--r--  1 runner runner 164277 Jan  1 23:39 01-onboarding-amoled.png
+-rw-r--r--  1 runner runner 176433 Jan  1 23:39 01-onboarding-dark.png
+-rw-r--r--  1 runner runner 136073 Jan  1 23:39 01-onboarding-light.png
+-rw-r--r--  1 runner runner 136666 Jan  1 23:39 02-lock-amoled.png
+-rw-r--r--  1 runner runner 146447 Jan  1 23:39 02-lock-dark.png
+-rw-r--r--  1 runner runner 140739 Jan  1 23:39 02-lock-light.png
+-rw-r--r--  1 runner runner 178438 Jan  1 23:39 03-home-amoled.png
+-rw-r--r--  1 runner runner 187477 Jan  1 23:39 03-home-dark-bottom.png
+-rw-r--r--  1 runner runner 195626 Jan  1 23:39 03-home-dark-first.png
+-rw-r--r--  1 runner runner 201839 Jan  1 23:39 03-home-dark.png
+-rw-r--r--  1 runner runner 149672 Jan  1 23:39 03-home-light.png
+-rw-r--r--  1 runner runner 158153 Jan  1 23:39 03-notes-amoled.png
+-rw-r--r--  1 runner runner 168490 Jan  1 23:39 03-notes-dark.png
+-rw-r--r--  1 runner runner 148316 Jan  1 23:39 03-notes-light.png
+-rw-r--r--  1 runner runner 191830 Jan  1 23:39 03-security-dark-bottom.png
+-rw-r--r--  1 runner runner 191918 Jan  1 23:39 03-security-dark.png
+-rw-r--r--  1 runner runner 176765 Jan  1 23:39 03-settings-dark-bottom.png
+-rw-r--r--  1 runner runner 177409 Jan  1 23:39 03-settings-dark.png
+-rw-r--r--  1 runner runner 157659 Jan  1 23:39 03-vault-amoled.png
+-rw-r--r--  1 runner runner 181474 Jan  1 23:39 03-vault-dark-bottom.png
+-rw-r--r--  1 runner runner 186941 Jan  1 23:39 03-vault-dark.png
+-rw-r--r--  1 runner runner 148587 Jan  1 23:39 03-vault-light.png
+-rw-r--r--  1 runner runner  58266 Jan  1 23:39 04-generator-sheet-dark.png
+-rw-r--r--  1 runner runner 102439 Jan  1 23:39 05-context-menu-dark.png
+-rw-r--r--  1 runner runner 163152 Jan  1 23:39 06-home-tier-balanced.png
+-rw-r--r--  1 runner runner 202242 Jan  1 23:39 06-home-tier-full.png
+-rw-r--r--  1 runner runner 119958 Jan  1 23:39 06-home-tier-lite.png
+-rw-r--r--  1 runner runner 177781 Jan  1 23:39 07-authenticator-dark.png
+-rw-r--r--  1 runner runner      0 Jan  1 23:22 nimbus-capture-status.txt
+-rw-r--r--  1 runner runner 171111 Jan  1 23:39 nimbus-interaction.mp4
+drwxr-xr-x  9 runner runner   4096 Jan  1 23:37 reports
