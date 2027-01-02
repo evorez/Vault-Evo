@@ -169,11 +169,15 @@ class PerformanceMeasurementTest {
         val dir = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "nimbus-shots").also { it.mkdirs() }
         val perfFile = File(dir, "nimbus-perf.json")
         perfFile.writeText(report.toString())
+        // Mirror into the shared Downloads folder exactly like the screenshots:
+        // the shell user can read that path, and `run-as` cannot traverse
+        // /storage/emulated/0 (which is why this file was missing from the
+        // published artifact run after run).
         runCatching {
-            DeviceTestHarness.shell(
-                "mkdir -p /sdcard/Download/nimbus-shots && run-as " + DeviceTestHarness.appContext.packageName +
-                    " cat '" + perfFile.absolutePath + "' > /sdcard/Download/nimbus-shots/nimbus-perf.json 2>/dev/null || true"
-            )
+            val mirror = File("/sdcard/Download/nimbus-shots/nimbus-perf.json")
+            if (mirror.parentFile?.mkdirs() == true || mirror.parentFile?.isDirectory == true) {
+                perfFile.copyTo(mirror, overwrite = true)
+            }
         }
     }
 }
