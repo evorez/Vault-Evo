@@ -163,11 +163,9 @@ jobs:
           FILE=$(find apk -name '*.apk' | head -1)
           echo "APK: $FILE"
           cp "$FILE" evorez-vault-agent2-debug.apk
-          NOTES="Rolling debug APK built by GitHub Actions (Gradle: ZXing, AndroidX Credential Manager provider, Kotpass KDBX).
-
-- Commit: \`${{ github.sha }}\`
-- Workflow run: \`${{ github.run_id }}\`
-- Variant: debug (debug-signed, applicationId \`in.evorez.vault.agent2\`), not a production release."
+          # Single-line NOTES: the continuation lines of a YAML block scalar
+          # must stay indented, so the release notes are built with printf.
+          NOTES="$(printf 'Rolling debug APK built by GitHub Actions (Gradle: ZXing, AndroidX Credential Manager provider, Kotpass KDBX).\n\n- Commit: `%s`\n- Workflow run: `%s`\n- Variant: debug (debug-signed, applicationId `in.evorez.vault.agent2`), not a production release.' "${{ github.sha }}" "${{ github.run_id }}"))"
           if gh release view ci-latest >/dev/null 2>&1; then
             gh release upload ci-latest evorez-vault-agent2-debug.apk --clobber
             # Keep the release pinned to the commit it was built from: uploading
