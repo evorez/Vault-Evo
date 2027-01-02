@@ -367,23 +367,22 @@ class VisualCaptureTest {
             DeviceTestHarness.click(a, "Authenticator")
             DeviceTestHarness.awaitText(a, "One-time codes")
             capture(a, "07-authenticator-dark")
-            // Add-entry sheet (opened from the authenticator screen's button).
-            DeviceTestHarness.click(a, "Add entry")
+            // Manual OTP entry (the authenticator screen's own button).
+            DeviceTestHarness.click(a, "Enter manually")
             DeviceTestHarness.awaitText(a, "ADD MANUALLY")
-            capture(a, "09-add-entry-sheet-dark")
-            DeviceTestHarness.onMain { a.dismissOverlay() }
-            DeviceTestHarness.waitUntil(3_000L) { !(a.overlayLayer()?.hasOverlay ?: false) }
-            // Login editor, pushed over the shell.
-            DeviceTestHarness.onMain { a.goHome(0) }
+            capture(a, "09-manual-otp-dark")
+            // Back out of the pushed screens to the shell.
+            DeviceTestHarness.click(a, "Back")
             DeviceTestHarness.idle()
-            DeviceTestHarness.click(a, "Vault")
+            DeviceTestHarness.click(a, "Back")
             DeviceTestHarness.idle()
+            // New-item picker, then the Login editor.
             DeviceTestHarness.click(a, "+")
-            DeviceTestHarness.awaitText(a, "Login")
+            DeviceTestHarness.awaitText(a, "New item")
+            capture(a, "10-new-item-picker-dark")
             DeviceTestHarness.click(a, "Login")
             DeviceTestHarness.idle()
             capture(a, "08-item-editor-dark")
-            DeviceTestHarness.onMain { a.dismissOverlay() }
             DeviceTestHarness.killToColdState(a)
             activity = null
         } finally {

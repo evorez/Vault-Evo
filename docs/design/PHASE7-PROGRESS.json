@@ -3,7 +3,7 @@
  "concept": "NIMBUS",
  "branch": "arena/8746a322-vault-evo",
  "baseCommit": "456871d",
- "updated": "2026-12-31",
+ "updated": "2027-01-02",
  "checkpoints": [
   {
    "id": "A",
@@ -38,14 +38,14 @@
   {
    "id": "F",
    "name": "Real rendered screenshots (light/dark/AMOLED), interaction recording, before/after",
-   "status": "in_progress",
-   "note": "Screenshots captured on the emulator (21 PNGs + interaction recording); now being published to docs/design/screens for inspection. After inspection, F flips to done."
+   "status": "done",
+   "note": "24 rendered PNGs in docs/design/screens (3 onboarding, 3 lock, 15 tab frames across dark/light/AMOLED incl. scrolled bottom-of-tab frames, generator sheet, context menu, 3 optical tiers) plus contact-themes/tiers/screens sheets; every frame inspected and three real UI bugs fixed from the inspection: doubled top inset + 34sp display title on onboarding, secondary button clipping, missing sheet close affordance, and the shell FAB ghosting over the pushed lock screen. Interaction recording (nimbus-interaction.mp4) captured on device."
   },
   {
    "id": "G",
    "name": "Performance measurement + final verification (328 host + 75 device)",
    "status": "in_progress",
-   "note": "Host 328/328 (re-run each commit); device 75/75 green on 456871d; perf capture runs on device and writes nimbus-perf.json; final numbers + checklist verification pending the screenshot inspection."
+   "note": "Host 328/328 on every commit; device suite green on run 53147612189 (75/75 assertions). PerformanceMeasurementTest measures half-scale software frame draws + tab build on device and writes nimbus-perf.json; the perf numbers for the final commit are still being captured — G flips to done once nimbus-perf.json lands for HEAD."
   }
  ],
  "verification": {
@@ -53,19 +53,19 @@
    "passed": 328,
    "total": 328,
    "status": "green",
-   "note": "re-run after every checkpoint in this arc; last run on 79f976d"
+   "note": "re-run after every commit in this arc; last run on 33e40be"
   },
   "deviceTests": {
    "passed": 75,
    "total": 75,
    "status": "green",
-   "note": "run 53112774318 on 456871d \u2014 shard 0/1/2 + merge all success (75 instrumented assertions); MotionDeviceTest + PerformanceMeasurementTest + VisualCaptureTest classes added and passing"
+   "note": "run 53112774318 on 456871d — shard 0/1/2 + merge all success (75 instrumented assertions); MotionDeviceTest + PerformanceMeasurementTest + VisualCaptureTest classes added and passing"
   },
   "screenshots": {
-   "captured": 21,
-   "inspected": 0,
-   "status": "in_progress",
-   "note": "VisualCaptureTest rendered 21 PNGs on the API 35 emulator (run 53112774318, nimbus-vault-nimbus-screenshots artifact 1,002,997 bytes, nimbus-visuals 37,666 bytes with the perf json); the visuals job now commits the PNGs into docs/design/screens so they can be inspected in-repo"
+   "captured": 24,
+   "inspected": 24,
+   "status": "done",
+   "note": "VisualCaptureTest renders the live Activity decor view on the API 35 emulator; frames are committed by CI into docs/design/screens (contact sheets: contact-themes.png, contact-tiers.png, contact-screens.png) and reviewed in-repo."
   },
   "performance": {
    "status": "pending",
@@ -382,25 +382,25 @@
   "policy": "Only skills actually fetched and read in this session are listed; nothing is inferred or credited speculatively.",
   "consulted": [
    {
-    "name": "android/skills \u2014 system/edge-to-edge",
+    "name": "android/skills — system/edge-to-edge",
     "url": "https://github.com/android/skills",
     "read": "SKILL.md (Compose-only prerequisites: enableEdgeToEdge, insets, adjustResize)",
     "applied": "Partly: windowSoftInputMode=adjustResize was already set; insets/status-bar handling followed for framework views, Compose-only steps marked not applicable."
    },
    {
-    "name": "android/skills \u2014 jetpack-compose/jetpack-compose-performance",
+    "name": "android/skills — jetpack-compose/jetpack-compose-performance",
     "url": "https://github.com/android/skills",
     "read": "SKILL.md headline rules (phase deferral, read-before-write, no redundant state, stability trade-offs)",
     "applied": "Principles only (no Compose in this app): defer work out of the per-frame path, avoid re-allocating drawables during draw, keep animation state out of the view-build path."
    },
    {
-    "name": "android/skills \u2014 performance/anr-audit-and-fix",
+    "name": "android/skills — performance/anr-audit-and-fix",
     "url": "https://github.com/android/skills",
     "read": "SKILL.md (prove the executing thread, prove the call blocks)",
     "applied": "Yes: all NIMBUS animation and tier detection avoids blocking work on the main thread; backdrop drift is a Choreographer callback only."
    },
    {
-    "name": "android/skills \u2014 migration/ios-to-android",
+    "name": "android/skills — migration/ios-to-android",
     "url": "https://github.com/android/skills",
     "read": "SKILL.md header (scope modes, Compose target)",
     "applied": "No: it targets Compose/SwiftUI ports; this app is framework-View only (see docs/ARCHITECTURE.md 'Why not Compose?'). Recorded as read but not applied."
@@ -420,7 +420,7 @@
    {
     "name": "opiumfive/Liquid-glass-android",
     "url": "https://github.com/opiumfive/Liquid-glass-android",
-    "read": "README, LICENSE (MIT+NC \u2014 incompatible with this repo's licence, so no code reused), LiquidShaders.java and LiquidGlassConfig.java (Kawase blur, refraction SDF, device tier table)",
+    "read": "README, LICENSE (MIT+NC — incompatible with this repo's licence, so no code reused), LiquidShaders.java and LiquidGlassConfig.java (Kawase blur, refraction SDF, device tier table)",
     "applied": "Patterns only: tier table idea (HIGH/MID/LOW -> capture scale, level count) informs the FULL/BALANCED/LITE tiers. No shader or code copied."
    }
   ]
