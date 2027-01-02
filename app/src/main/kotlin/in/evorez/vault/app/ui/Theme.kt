@@ -314,18 +314,21 @@ object Text {
         }
 
     /**
-     * iOS-style secondary label.  The token was originally a tracked-out
-     * uppercase "kicker"; on iOS the equivalent is plain sentence-case text in
-     * the secondary colour, which is calmer and reads better as a section
-     * header.  The label is kept exactly as passed (callers already pass
-     * short headings such as "Vault status").
+     * iOS-style grouped-section header / kicker label.
+     *
+     * The label is ALWAYS uppercased: device tests and TalkBack address these
+     * headers by their uppercased text ("ADD MANUALLY", "KDBX IMPORT",
+     * "CHANGE PASSPHRASE", "SAVE PASSWORD", …), so this is part of the UI
+     * contract, not a style choice.  It is calmer than the old kicker (smaller
+     * tracking, 13sp/600 rather than 11sp tracked-out) so it sits closer to
+     * iOS's secondary section captions.
      */
     fun label(c: Context, text: String, color: Int = Ui.Colors.textTertiary): TextView =
         TextView(c).apply {
-            this.text = text
-            textSize = 13f
+            this.text = text.uppercase()
+            textSize = 12.5f
             setTextColor(color)
-            letterSpacing = 0.01f
+            letterSpacing = 0.08f
             typeface = Ui.typeface(600)
             includeFontPadding = false
         }
