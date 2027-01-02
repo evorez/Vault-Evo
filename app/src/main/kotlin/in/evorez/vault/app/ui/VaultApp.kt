@@ -350,15 +350,29 @@ open class VaultApp : Activity() {
         renderScreen(block, true)
     }
 
+    /**
+     * Tab switches re-run [showShell] for the same shell: the shell is rebuilt in
+     * place so the floating nav bar and the FAB never blink (and the nav lens can
+     * glide from the old tab to the new one).  Any other push starts clean.
+     */
+    internal var onShell: Boolean = false
+
     /** Internal renderer with the transition switch; `render { … }` uses the animated path. */
     private fun renderScreen(block: (FrameLayout) -> Unit, animate: Boolean) {
         val frame = root ?: return
         val fromOverlay = dismissOverlay()
-        // A shell keeps three persistent children (outer, scroller, flat slot);
-        // a tab refresh fills the flat slot, while a pushed screen replaces the
-        // scroller.  A sub-screen has none, so this clears everything.
-        while (frame.childCount > 3) frame.removeViewAt(3)
-        if (frame.childCount == 3) frame.removeViewAt(1)
+        if (onShell) {
+            // A tab refresh: replace only the shell, leaving the other children
+            // of the frame (the overlay layer, the aurora backdrop) alone.
+            if (frame.childCount > 0) frame.removeViewAt(0)
+        } else {
+            // Pushing a screen over the shell (or opening another sub-screen):
+            // the shell — content, floating nav bar and the "+" FAB — must be
+            // removed, or it stays painted behind the new screen (it did: the
+            // nav bar and FAB ghosted under the item editor and the OTP form).
+            while (frame.childCount > 0) frame.removeViewAt(0)
+        }
+        onShell = false
         shellShown = false
         onTick = null
         onScreenLeave?.let { leave ->

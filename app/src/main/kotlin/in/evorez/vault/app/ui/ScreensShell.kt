@@ -48,10 +48,10 @@ import kotlin.math.roundToInt
 fun VaultApp.showShell(frame: FrameLayout) {
     val app = this
     markOnShell()
-
-    // Rebuild: drop anything a previous screen (or shell) added, keep nothing.
-    while (frame.childCount > 1) frame.removeViewAt(frame.childCount - 1)
-    frame.removeAllViews()
+    onShell = true
+    // The shell is the frame's first child; renderScreen() has already cleared
+    // whatever was there (it keeps the overlay layer and the aurora backdrop).
+    clearShellFab()
 
     val outer = FrameLayout(this).apply {
         layoutParams = FrameLayout.LayoutParams(-1, -1)
