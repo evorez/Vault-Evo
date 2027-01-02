@@ -46,6 +46,12 @@ class VisualCaptureTest {
 
     @Before
     fun setUp() {
+        // The aurora backdrop drifts forever by design, so the main looper never
+        // goes idle and `startActivitySync` can time the launch out after 45 s
+        // ("the main thread has not gone idle … constantly repainting").  The
+        // capture suite only needs frames, not the endless drift; one-shot
+        // motion (springs, the nav lens, press feedback) stays on.
+        `in`.evorez.vault.app.ui.design.AuroraView.ambientDrift = false
         DeviceTestHarness.resetAppState()
         DeviceTestHarness.onMain {
             savedAutoLock = `in`.evorez.vault.app.security.AndroidCrypto.autoLockMillis
@@ -55,6 +61,7 @@ class VisualCaptureTest {
 
     @After
     fun tearDown() {
+        `in`.evorez.vault.app.ui.design.AuroraView.ambientDrift = true
         DeviceTestHarness.killToColdState(activity)
         activity = null
         DeviceTestHarness.resetAppState()

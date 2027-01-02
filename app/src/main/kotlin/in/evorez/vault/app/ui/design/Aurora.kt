@@ -33,7 +33,7 @@ class AuroraView(context: Context) : View(context) {
     // glows are out of phase, so the visible field reads as a slow ~24 s drift).
     private val tick = object : Runnable {
         override fun run() {
-            if (!running) return
+            if (!running || !ambientDrift) return
             phase += 0.0042f
             if (phase > 1f) phase -= 1f
             invalidate()
@@ -166,7 +166,9 @@ class AuroraView(context: Context) : View(context) {
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         running = true
-        if (OpticalTiers.current != OpticalTier.LITE && !Motion.reduceMotion) postOnAnimation(tick)
+        if (ambientDrift && OpticalTiers.current != OpticalTier.LITE && !Motion.reduceMotion) {
+            postOnAnimation(tick)
+        }
     }
 
     override fun onDetachedFromWindow() {
@@ -178,12 +180,24 @@ class AuroraView(context: Context) : View(context) {
     /** Pauses the drift when the Activity is stopped. */
     fun setDrifting(on: Boolean) {
         if (on == running && on) return
-        running = on && OpticalTiers.current != OpticalTier.LITE && !Motion.reduceMotion
+        running = on && ambientDrift && OpticalTiers.current != OpticalTier.LITE && !Motion.reduceMotion
         removeCallbacks(tick)
         if (running) postOnAnimation(tick) else invalidate()
     }
 
-    private companion object {
-        const val TWO_PI = (2.0 * Math.PI).toFloat()
+    companion object {
+        private const val TWO_PI = (2.0 * Math.PI).toFloat()
+
+        /**
+         * Ambient drift loop.  It is deliberately endless (a slow 24 s breathing
+         * backdrop), which means the main looper never becomes idle while a
+         * screen with the backdrop is attached.  The on-device capture suite
+         * turns it off: `Instrumentation.startActivitySync` waits for an idle
+         * looper and a permanently repainting view can time the launch out
+         * ("the main thread has not gone idle … constantly repainting").  One-
+         * shot motion (springs, press feedback, the nav lens) is unaffected.
+         */
+        @Volatile
+        var ambientDrift: Boolean = true
     }
 }
